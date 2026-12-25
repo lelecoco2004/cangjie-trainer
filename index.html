@@ -1,0 +1,2801 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="倉頡練習" />
+  <meta name="theme-color" content="#2563eb" />
+  <title>三代倉頡 1000 / 3000 高頻字智慧打字練習器</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js for Daily Progress Analytics -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- Google Fonts: Noto Sans TC & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans TC"', 'Inter', '"Microsoft JhengHei"', 'sans-serif'],
+            mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      font-family: 'Noto Sans TC', 'Inter', 'Microsoft JhengHei', sans-serif;
+      background-color: #f3f6fb;
+      color: #1e293b;
+      -webkit-tap-highlight-color: transparent;
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+
+    button, label, input, select, .heat-cell {
+      touch-action: manipulation;
+    }
+
+    /* 錯誤震動動畫 */
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-6px); }
+      40% { transform: translateX(6px); }
+      60% { transform: translateX(-4px); }
+      80% { transform: translateX(4px); }
+    }
+    .animate-shake {
+      animation: shake 0.28s ease-in-out;
+    }
+
+    /* 10fastfingers 風格字流區（依手機 / 平板 / 電腦自適應高度與字格） */
+    .word-stream-viewport {
+      height: 108px;
+      overflow: hidden;
+      position: relative;
+      user-select: none;
+    }
+    @media (min-width: 640px) {
+      .word-stream-viewport {
+        height: 148px;
+      }
+    }
+    .word-stream-inner {
+      position: relative;
+      transition: transform 0.22s cubic-bezier(0.25, 0.8, 0.25, 1);
+      will-change: transform;
+    }
+    .char-token {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 42px;
+      height: 42px;
+      margin: 3px;
+      font-size: 1.45rem;
+      font-weight: 600;
+      border-radius: 9px;
+      transition: background-color 0.12s, color 0.12s, transform 0.12s, box-shadow 0.12s;
+      position: relative;
+    }
+    @media (min-width: 640px) {
+      .char-token {
+        width: 48px;
+        height: 48px;
+        margin: 4px;
+        font-size: 1.75rem;
+        border-radius: 10px;
+      }
+    }
+    .char-token.active {
+      background-color: #2563eb;
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35);
+      transform: scale(1.06);
+    }
+    .char-token.done-ok {
+      color: #16a34a;
+      background-color: #f0fdf4;
+    }
+    .char-token.done-err {
+      color: #dc2626;
+      background-color: #fef2f2;
+    }
+    .char-token.done-err::after {
+      content: '';
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      width: 6px;
+      height: 6px;
+      border-radius: 9999px;
+      background-color: #ef4444;
+    }
+
+    /* 手機 / 平板專注打字模式：隱藏頂部列與設定區，把空間全留給字流與鍵盤 */
+    body.focus-mode #main-header,
+    body.focus-mode #settings-panel,
+    body.focus-mode #hud-cards {
+      display: none !important;
+    }
+    body.focus-mode #main-container {
+      padding-top: 0.5rem;
+      padding-bottom: 0.5rem;
+    }
+    body.focus-mode #focus-mini-hud {
+      display: flex !important;
+    }
+
+    /* 熱力圖方格（觸控加大更好點） */
+    .heat-cell {
+      width: 38px;
+      height: 38px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1rem;
+      font-weight: 600;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: transform 0.12s, box-shadow 0.12s;
+      user-select: none;
+    }
+    @media (min-width: 640px) {
+      .heat-cell {
+        width: 34px;
+        height: 34px;
+        font-size: 0.95rem;
+        border-radius: 7px;
+      }
+    }
+    .heat-cell:hover {
+      transform: scale(1.12);
+      z-index: 10;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);
+    }
+    .heat-cell.selected {
+      outline: 2.5px solid #2563eb;
+      outline-offset: 1px;
+      transform: scale(1.1);
+      z-index: 10;
+    }
+
+    /* 防止 iOS 點擊輸入框自動放大畫面 */
+    @media (max-width: 767px) {
+      input[type="text"], select {
+        font-size: 16px;
+      }
+    }
+
+    /* 自訂捲軸 */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #e2e8f0;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #94a3b8;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #64748b;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- 頂部導覽列 -->
+  <header id="main-header" class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-6xl mx-auto px-3 sm:px-4 py-2 sm:py-3 flex flex-col md:flex-row md:items-center md:justify-between gap-2 sm:gap-3">
+      <!-- 第一排（手機版）：Logo + 備份工具按鈕 -->
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 sm:gap-2.5 min-w-0">
+          <div class="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center font-black text-base sm:text-xl shadow-md shrink-0">
+            倉
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-sm sm:text-lg font-extrabold text-slate-800 leading-tight truncate">三代倉頡 1000 / 3000 練習器</h1>
+            <p class="hidden sm:block text-xs text-slate-500">慢字錯字優先推播 · 5~7秒卡關權重 · 每日進步追蹤</p>
+          </div>
+        </div>
+
+        <!-- 手機版右側精簡備份按鈕（平板/電腦移至最右） -->
+        <div class="flex md:hidden items-center gap-1.5 shrink-0">
+          <button id="btn-cloud-sync-mobile" onclick="openCloudModal()" title="GitHub 雲端自動同步" class="px-2.5 py-2 rounded-lg text-xs font-bold bg-sky-50 active:bg-sky-100 text-sky-700 border border-sky-200 flex items-center gap-1">
+            ☁️<span id="cloud-dot-mobile" class="w-2 h-2 rounded-full bg-slate-300 inline-block"></span>
+          </button>
+          <button onclick="exportData()" title="匯出備份" class="p-2 rounded-lg text-xs font-bold bg-slate-100 active:bg-slate-200 text-slate-700">💾</button>
+          <label title="匯入還原" class="p-2 rounded-lg text-xs font-bold bg-slate-100 active:bg-slate-200 text-slate-700 cursor-pointer">
+            📂
+            <input type="file" accept=".json" class="hidden" onchange="importData(event)" />
+          </label>
+          <button onclick="openResetModal()" title="重置紀錄" class="p-2 rounded-lg text-xs font-bold bg-red-50 active:bg-red-100 text-red-600">🗑️</button>
+        </div>
+      </div>
+
+      <!-- 主分頁切換（手機滿寬三等分、好點擊） -->
+      <nav class="grid grid-cols-3 md:flex items-center bg-slate-100 p-1 rounded-xl gap-1" role="tablist">
+        <button id="tab-btn-practice" onclick="switchTab('practice')" class="tab-btn px-2 sm:px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all bg-white text-blue-600 shadow-sm text-center">
+          ⌨️ <span class="hidden sm:inline">開始</span>練習
+        </button>
+        <button id="tab-btn-dashboard" onclick="switchTab('dashboard')" class="tab-btn px-2 sm:px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all text-slate-600 hover:text-slate-900 text-center">
+          📊 <span class="hidden sm:inline">每日</span>儀表板
+        </button>
+        <button id="tab-btn-analysis" onclick="switchTab('analysis')" class="tab-btn px-2 sm:px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all text-slate-600 hover:text-slate-900 text-center">
+          🔥 弱點<span class="hidden sm:inline">＆字頻</span>
+        </button>
+      </nav>
+
+      <!-- 桌機 / 橫向平板右側備份列 -->
+      <div class="hidden md:flex items-center gap-2 shrink-0">
+        <button id="btn-cloud-sync" onclick="openCloudModal()" title="連結 GitHub Gist，跨裝置自動雲端存檔與同步" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 transition flex items-center gap-1.5">
+          <span id="cloud-dot-desktop" class="w-2 h-2 rounded-full bg-slate-300 inline-block"></span>
+          <span id="cloud-btn-label">☁️ 雲端同步</span>
+        </button>
+        <button id="btn-link-file" onclick="openSyncModal()" title="綁定電腦上的共用進度檔，升級軟體版本也不會遺失紀錄" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 transition flex items-center gap-1">
+          🔗 綁定共用檔
+        </button>
+        <button onclick="exportData()" title="匯出 JSON 備份" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition flex items-center gap-1">
+          💾 匯出備份
+        </button>
+        <label title="匯入 JSON 還原" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition flex items-center gap-1 cursor-pointer">
+          📂 匯入還原
+          <input type="file" id="import-file-input" accept=".json" class="hidden" onchange="importData(event)" />
+        </label>
+        <button onclick="openResetModal()" title="重置所有紀錄" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-red-50 hover:bg-red-100 text-red-600 transition">
+          🗑️
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 主要內容區 -->
+  <main id="main-container" class="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-4 py-3 sm:py-6">
+
+    <!-- ==================== 分頁 1：開始練習 ==================== -->
+    <section id="tab-practice" class="space-y-3 sm:space-y-5">
+      <!-- 練習設定列（手機與直向平板預設可收合，保留最大打字與鍵盤空間） -->
+      <div id="settings-panel" class="bg-white rounded-2xl p-3 sm:p-4 shadow-sm border border-slate-200">
+        <!-- 手機 / 平板收合摘要條 -->
+        <div class="flex md:hidden items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5 text-xs font-bold text-slate-700 truncate">
+            <span>⚙️</span>
+            <span id="mobile-settings-summary" class="truncate">1000字 · 智慧權重 · 10分 · 6秒</span>
+          </div>
+          <button id="btn-toggle-settings" onclick="toggleMobileSettings()" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 active:bg-slate-200 text-blue-600 shrink-0">
+            展開設定 ▾
+          </button>
+        </div>
+
+        <!-- 完整設定內容（桌機恆常顯示，手機點擊展開） -->
+        <div id="settings-body" class="hidden md:block space-y-3 mt-3 md:mt-0 pt-3 md:pt-0 border-t md:border-t-0 border-slate-100">
+          <!-- 第一排：字庫範圍 + 抽題模式 -->
+          <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
+            <!-- 字庫範圍選擇 -->
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-xs font-bold text-slate-500 uppercase tracking-wider mr-1">字庫範圍</span>
+              <div class="inline-flex flex-wrap bg-slate-100 p-1 rounded-xl gap-1" id="scope-selector">
+                <button onclick="setScope('1000')" data-scope="1000" class="scope-btn px-3 py-2 sm:py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white shadow-sm transition">
+                  📘 1000字 (基礎 1-1000)
+                </button>
+                <button onclick="setScope('3000')" data-scope="3000" class="scope-btn px-3 py-2 sm:py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition">
+                  📚 3000字 (完整 1-3000)
+                </button>
+                <button onclick="setScope('2000')" data-scope="2000" class="scope-btn px-3 py-2 sm:py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition">
+                  🚀 進階 2000字 (1001-3000)
+                </button>
+              </div>
+            </div>
+
+            <!-- 練習模式 -->
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-xs font-bold text-slate-500 uppercase tracking-wider mr-1">抽題模式</span>
+              <div class="inline-flex bg-slate-100 p-1 rounded-xl gap-1">
+                <button id="mode-btn-smart" onclick="setMode('smart')" class="px-3 py-2 sm:py-1.5 rounded-lg text-xs font-bold bg-white text-blue-600 shadow-sm transition">
+                  🧠 智慧權重
+                </button>
+                <button id="mode-btn-boss" onclick="setMode('boss')" class="px-3 py-2 sm:py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition">
+                  🔥 魔王字特訓
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 第二排：練習時間 + 卡關停留時間 + 提示開關 -->
+          <div class="flex flex-wrap items-center justify-between gap-3 sm:gap-4">
+            <!-- 時間選擇 -->
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-xs font-bold text-slate-500 uppercase tracking-wider mr-1">練習時間</span>
+              <div class="inline-flex flex-wrap bg-slate-100 p-1 rounded-xl gap-1" id="duration-selector">
+                <button onclick="setDuration(60)" data-sec="60" class="dur-btn px-2.5 py-2 sm:py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition">1分測試</button>
+                <button onclick="setDuration(600)" data-sec="600" class="dur-btn px-3 py-2 sm:py-1.5 rounded-lg text-xs font-bold bg-blue-600 text-white shadow-sm transition">10分</button>
+                <button onclick="setDuration(900)" data-sec="900" class="dur-btn px-3 py-2 sm:py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition">15分</button>
+                <button onclick="setDuration(1200)" data-sec="1200" class="dur-btn px-3 py-2 sm:py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition">20分</button>
+                <button onclick="setDuration(1800)" data-sec="1800" class="dur-btn px-3 py-2 sm:py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition">30分</button>
+              </div>
+            </div>
+
+            <!-- 卡關停留時間 (5 / 6 / 7 秒) -->
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-xs font-bold text-slate-500 uppercase tracking-wider mr-1">卡關停留</span>
+              <div class="inline-flex bg-slate-100 p-1 rounded-xl gap-1" id="dwell-selector">
+                <button onclick="setDwellTime(5)" data-dwell="5" class="dwell-btn px-3 py-2 sm:py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition">5秒</button>
+                <button onclick="setDwellTime(6)" data-dwell="6" class="dwell-btn px-3 py-2 sm:py-1.5 rounded-lg text-xs font-bold bg-amber-500 text-white shadow-sm transition">6秒</button>
+                <button onclick="setDwellTime(7)" data-dwell="7" class="dwell-btn px-3 py-2 sm:py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition">7秒</button>
+              </div>
+            </div>
+
+            <!-- 提示開關 -->
+            <div class="flex flex-wrap items-center gap-4">
+              <label class="inline-flex items-center gap-2 cursor-pointer select-none py-1">
+                <input type="checkbox" id="toggle-hint" checked onchange="updateHintUI()" class="w-4 h-4 text-blue-600 rounded focus:ring-blue-500" />
+                <span class="text-xs font-bold text-slate-700">顯示倉頡提示 <span class="hidden sm:inline text-slate-400 font-normal">(F2)</span></span>
+              </label>
+              <label class="inline-flex items-center gap-2 cursor-pointer select-none py-1">
+                <input type="checkbox" id="toggle-auto-hint" checked class="w-4 h-4 text-amber-500 rounded focus:ring-amber-500" />
+                <span class="text-xs font-bold text-slate-700">卡關自動提示 <span id="auto-hint-sec-label" class="text-slate-400 font-normal">(&gt;6秒/打錯)</span></span>
+              </label>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 即時數據 HUD（手機單排超省空間，平板/桌機四張卡片） -->
+      <div id="hud-cards" class="grid grid-cols-4 gap-1.5 sm:gap-3">
+        <div class="bg-white rounded-xl sm:rounded-2xl p-2 sm:p-4 shadow-sm border border-slate-200 flex items-center justify-center sm:justify-between text-center sm:text-left">
+          <div>
+            <p class="text-[10px] sm:text-xs font-bold text-slate-400">剩餘<span class="hidden sm:inline">時間</span></p>
+            <p id="hud-timer" class="text-base sm:text-2xl font-black text-blue-600 font-mono mt-0.5">10:00</p>
+          </div>
+          <span class="hidden sm:inline text-2xl">⏱️</span>
+        </div>
+        <div class="bg-white rounded-xl sm:rounded-2xl p-2 sm:p-4 shadow-sm border border-slate-200 flex items-center justify-center sm:justify-between text-center sm:text-left">
+          <div>
+            <p class="text-[10px] sm:text-xs font-bold text-slate-400">速度<span class="hidden sm:inline"> (CPM)</span></p>
+            <p id="hud-cpm" class="text-base sm:text-2xl font-black text-slate-800 font-mono mt-0.5">0 <span class="hidden sm:inline text-xs font-normal text-slate-400">字/分</span></p>
+          </div>
+          <span class="hidden sm:inline text-2xl">⚡</span>
+        </div>
+        <div class="bg-white rounded-xl sm:rounded-2xl p-2 sm:p-4 shadow-sm border border-slate-200 flex items-center justify-center sm:justify-between text-center sm:text-left">
+          <div>
+            <p class="text-[10px] sm:text-xs font-bold text-slate-400">正確率</p>
+            <p id="hud-acc" class="text-base sm:text-2xl font-black text-emerald-600 font-mono mt-0.5">100%</p>
+          </div>
+          <span class="hidden sm:inline text-2xl">🎯</span>
+        </div>
+        <div class="bg-white rounded-xl sm:rounded-2xl p-2 sm:p-4 shadow-sm border border-slate-200 flex items-center justify-center sm:justify-between text-center sm:text-left">
+          <div>
+            <p class="text-[10px] sm:text-xs font-bold text-slate-400">已打<span class="hidden sm:inline">字數</span></p>
+            <p id="hud-count" class="text-base sm:text-2xl font-black text-indigo-600 font-mono mt-0.5">0</p>
+          </div>
+          <span class="hidden sm:inline text-2xl">✍️</span>
+        </div>
+      </div>
+
+      <!-- 10fastfingers 風格字流區 + 提示列 + 輸入框 -->
+      <div id="typing-card" class="bg-white rounded-2xl p-3 sm:p-6 shadow-md border border-slate-200 space-y-3 sm:space-y-5 relative scroll-mt-2">
+        <!-- 專注模式頂部迷你數據條（僅在專注模式顯示） -->
+        <div id="focus-mini-hud" class="hidden items-center justify-between gap-2 pb-2 border-b border-slate-100 text-xs font-bold">
+          <div class="flex items-center gap-3 font-mono">
+            <span class="text-blue-600">⏱️ <span id="mini-timer">10:00</span></span>
+            <span class="text-slate-700">⚡ <span id="mini-cpm">0</span></span>
+            <span class="text-emerald-600">🎯 <span id="mini-acc">100%</span></span>
+            <span class="text-indigo-600">✍️ <span id="mini-count">0</span></span>
+          </div>
+          <button onclick="toggleFocusMode()" class="px-2.5 py-1 rounded-lg bg-slate-100 active:bg-slate-200 text-slate-700 text-xs font-bold">
+            ✕ 退出專注
+          </button>
+        </div>
+
+        <!-- 暫停遮罩 -->
+        <div id="pause-overlay" class="hidden absolute inset-0 bg-white/85 backdrop-blur-sm rounded-2xl z-20 flex flex-col items-center justify-center gap-3">
+          <div class="text-4xl">⏸️</div>
+          <p class="text-xl font-black text-slate-800">練習已暫停</p>
+          <p class="text-sm text-slate-500">休息一下，準備好再繼續衝刺！</p>
+          <button onclick="togglePause()" class="mt-2 px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shadow-md transition">
+            ▶️ 繼續練習
+          </button>
+        </div>
+
+        <!-- 字流視窗 -->
+        <div class="bg-slate-50 border border-slate-200 rounded-xl px-2.5 sm:px-4 py-2 sm:py-3 word-stream-viewport" id="stream-viewport">
+          <div class="word-stream-inner flex flex-wrap content-start" id="stream-inner">
+            <!-- JS 動態生成字元 -->
+          </div>
+        </div>
+
+        <!-- 當前目標字倉頡拆碼提示條（內建觸控一鍵切換提示＋專注模式按鈕） -->
+        <div id="hint-bar" class="flex flex-wrap items-center justify-between gap-2 sm:gap-3 bg-blue-50/70 border border-blue-100 rounded-xl px-3 sm:px-4 py-2.5 sm:py-3 min-h-[54px]">
+          <div class="flex items-center flex-wrap gap-2 sm:gap-3">
+            <span class="hidden sm:inline text-xs font-bold text-blue-600 bg-blue-100 px-2.5 py-1 rounded-lg">目前目標字</span>
+            <span id="hint-char" class="text-2xl font-black text-slate-800 leading-none">的</span>
+            <div id="hint-code-box" class="flex items-center gap-1.5 sm:gap-2">
+              <span id="hint-radicals" class="text-base sm:text-lg font-extrabold text-indigo-700 tracking-wider sm:tracking-widest bg-white px-2.5 sm:px-3 py-0.5 rounded-lg border border-indigo-100 shadow-sm">竹日心戈</span>
+              <span id="hint-keys" class="text-xs sm:text-sm font-mono font-bold text-slate-600 bg-slate-100 px-2 sm:px-2.5 py-1 rounded-lg">H A P I</span>
+            </div>
+            <span id="hint-hidden-msg" class="hidden text-xs sm:text-sm text-slate-400 italic">已隱藏拆碼</span>
+          </div>
+
+          <!-- 右側：數據 + 觸控快捷按鈕 -->
+          <div class="flex items-center gap-1.5 sm:gap-2 ml-auto">
+            <span id="hint-char-stats" class="hidden lg:inline text-xs text-slate-500 mr-1">尚未練習過</span>
+            <button id="btn-quick-hint" onclick="toggleHintQuick()" title="切換拆碼提示 (F2)" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-white border border-blue-200 text-blue-700 active:bg-blue-100 shadow-sm transition">
+              👁️ 隱藏提示
+            </button>
+            <button id="btn-focus-mode" onclick="toggleFocusMode()" title="專注打字模式（手機／平板最推薦，減少鍵盤遮擋）" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-indigo-50 border border-indigo-200 text-indigo-700 active:bg-indigo-100 shadow-sm transition">
+              📱 專注
+            </button>
+          </div>
+        </div>
+
+        <!-- 原生倉頡輸入區與觸控加大控制按鈕 -->
+        <div class="flex flex-col lg:flex-row items-stretch lg:items-center gap-2.5 sm:gap-3">
+          <div class="relative flex-1">
+            <input
+              type="text"
+              id="typing-input"
+              enterkeyhint="next"
+              autocomplete="off"
+              autocorrect="off"
+              autocapitalize="off"
+              spellcheck="false"
+              placeholder="點這裡開始用倉頡打字（上字自動跳下一字）..."
+              class="w-full px-4 sm:px-5 py-3.5 sm:py-4 pr-20 text-xl sm:text-2xl font-bold text-slate-800 bg-white border-2 border-blue-400 rounded-xl focus:outline-none focus:ring-4 focus:ring-blue-100 focus:border-blue-600 transition shadow-inner"
+            />
+            <span id="ime-status-badge" class="hidden absolute right-10 top-1/2 -translate-y-1/2 text-[11px] font-bold bg-amber-100 text-amber-700 px-2 py-0.5 rounded-md pointer-events-none">
+              組字中
+            </span>
+            <button type="button" id="btn-clear-input" onclick="clearTypingInput()" title="清除輸入框" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-slate-200 active:bg-slate-300 text-slate-600 text-xs font-black flex items-center justify-center">
+              ✕
+            </button>
+          </div>
+
+          <!-- 控制按鈕（手機為四等分大觸控鈕，平板/桌機為橫列） -->
+          <div class="grid grid-cols-4 lg:flex items-center gap-1.5 sm:gap-2">
+            <button onclick="skipCurrentChar()" title="略過此字 (Esc)" class="min-h-[44px] px-2 sm:px-4 py-2.5 sm:py-4 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-700 transition whitespace-nowrap flex items-center justify-center gap-1">
+              <span>⏭️</span><span>略過</span><span class="hidden xl:inline text-xs text-slate-400">(Esc)</span>
+            </button>
+            <button id="btn-pause" onclick="togglePause()" class="min-h-[44px] px-2 sm:px-4 py-2.5 sm:py-4 rounded-xl text-xs sm:text-sm font-bold bg-amber-100 hover:bg-amber-200 active:bg-amber-300 text-amber-800 transition whitespace-nowrap flex items-center justify-center gap-1">
+              ⏸️ 暫停
+            </button>
+            <button onclick="resetSession()" class="min-h-[44px] px-2 sm:px-4 py-2.5 sm:py-4 rounded-xl text-xs sm:text-sm font-bold bg-slate-800 hover:bg-slate-900 active:bg-black text-white transition whitespace-nowrap flex items-center justify-center gap-1">
+              🔄 重來
+            </button>
+            <button onclick="finishSession(true)" class="min-h-[44px] px-2 sm:px-4 py-2.5 sm:py-4 rounded-xl text-xs sm:text-sm font-bold bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white transition whitespace-nowrap flex items-center justify-center gap-1">
+              🏁 結算
+            </button>
+          </div>
+        </div>
+
+        <p class="hidden sm:flex text-xs text-slate-400 flex-wrap items-center justify-between gap-2">
+          <span>💡 提示：直接切換到你的三代倉頡輸入法，照平常習慣拆碼並按 <b>空白鍵</b> 上字，正確即自動跳下一個字！打錯會自動清空讓你重打。</span>
+          <span>快捷鍵：<b>F2</b> / <b>Alt+H</b> 切換提示 · <b>Esc</b> 略過卡關字</span>
+        </p>
+      </div>
+    </section>
+
+    <!-- ==================== 分頁 2：每日進步儀表板 ==================== -->
+    <section id="tab-dashboard" class="hidden space-y-5 sm:space-y-6">
+      <!-- 今日戰報 KPI 卡 -->
+      <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
+        <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200">
+          <p class="text-xs font-bold text-slate-400">今日總打字數</p>
+          <p id="kpi-today-chars" class="text-2xl sm:text-3xl font-black text-slate-800 mt-1">0</p>
+          <p class="text-[11px] sm:text-xs text-slate-500 mt-1">持續累積手感！</p>
+        </div>
+        <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200">
+          <p class="text-xs font-bold text-slate-400">今日平均速度</p>
+          <p id="kpi-today-cpm" class="text-2xl sm:text-3xl font-black text-blue-600 mt-1">0 <span class="text-xs sm:text-sm font-normal">字/分</span></p>
+          <p id="kpi-cpm-delta" class="text-[11px] sm:text-xs font-bold text-slate-400 mt-1">尚無昨日對比</p>
+        </div>
+        <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200">
+          <p class="text-xs font-bold text-slate-400">今日正確率</p>
+          <p id="kpi-today-acc" class="text-2xl sm:text-3xl font-black text-emerald-600 mt-1">--%</p>
+          <p class="text-[11px] sm:text-xs text-slate-500 mt-1">精準度是速度的基石</p>
+        </div>
+        <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200">
+          <p class="text-xs font-bold text-slate-400">今日練習時長</p>
+          <p id="kpi-today-time" class="text-2xl sm:text-3xl font-black text-indigo-600 mt-1">0 <span class="text-xs sm:text-sm font-normal">分</span></p>
+          <p class="text-[11px] sm:text-xs text-slate-500 mt-1">個人最佳 PB：<span id="kpi-pb-cpm" class="font-bold text-slate-700">0</span> 字/分</p>
+        </div>
+        <div class="col-span-2 lg:col-span-1 bg-gradient-to-br from-orange-500 to-rose-500 rounded-2xl p-4 sm:p-5 shadow-md text-white">
+          <p class="text-xs font-bold text-orange-100">連續打卡火苗</p>
+          <p id="kpi-streak" class="text-2xl sm:text-3xl font-black mt-1">0 <span class="text-base font-bold">天</span></p>
+          <p class="text-xs text-orange-100 mt-1">🔥 天天練一點，進步看得見</p>
+        </div>
+      </div>
+
+      <!-- 每日成長折線圖 -->
+      <div class="bg-white rounded-2xl p-4 sm:p-6 shadow-sm border border-slate-200">
+        <div class="flex items-center justify-between mb-4">
+          <div>
+            <h2 class="text-base sm:text-lg font-extrabold text-slate-800">📈 每日打字速度與正確率趨勢</h2>
+            <p class="text-xs text-slate-500">自動追蹤每日平均速度（CPM）與正確率（%）變化</p>
+          </div>
+        </div>
+        <div class="h-60 sm:h-72 w-full">
+          <canvas id="daily-progress-chart"></canvas>
+        </div>
+      </div>
+
+      <!-- 近期練習紀錄表 -->
+      <div class="bg-white rounded-2xl p-4 sm:p-6 shadow-sm border border-slate-200">
+        <h2 class="text-base sm:text-lg font-extrabold text-slate-800 mb-3 sm:mb-4">🗓️ 近期練習紀錄</h2>
+        <div class="overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0">
+          <table class="w-full text-left border-collapse min-w-[520px]">
+            <thead>
+              <tr class="border-b border-slate-200 text-xs font-bold text-slate-500 uppercase">
+                <th class="py-3 px-3 sm:px-4">日期時間</th>
+                <th class="py-3 px-3 sm:px-4">練習模式</th>
+                <th class="py-3 px-3 sm:px-4">時長</th>
+                <th class="py-3 px-3 sm:px-4">速度 (CPM)</th>
+                <th class="py-3 px-3 sm:px-4">正確率</th>
+                <th class="py-3 px-3 sm:px-4">完成字數</th>
+              </tr>
+            </thead>
+            <tbody id="recent-sessions-tbody" class="divide-y divide-slate-100 text-sm">
+              <!-- JS 動態填入 -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 分頁 3：弱點＆字頻分析 ==================== -->
+    <section id="tab-analysis" class="hidden space-y-5 sm:space-y-6">
+      <!-- 魔王字排行榜 Top 20 -->
+      <div class="bg-white rounded-2xl p-4 sm:p-6 shadow-sm border border-slate-200">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 class="text-base sm:text-lg font-extrabold text-slate-800">🔥 魔王字排行榜 (Top 20)</h2>
+            <p class="text-xs text-slate-500">揪出最拖慢速度與最常打錯的字，對症下藥！</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+            <select id="analysis-scope-select" onchange="renderAnalysisTab()" class="flex-1 sm:flex-none text-xs font-bold bg-slate-100 border border-slate-200 rounded-xl px-3 py-2 text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <option value="1000">範圍：前 1000 字 (1-1000)</option>
+              <option value="3000">範圍：全部 3000 字 (1-3000)</option>
+              <option value="2000">範圍：進階 2000 字 (1001-3000)</option>
+            </select>
+            <select id="boss-sort-select" onchange="renderAnalysisTab()" class="flex-1 sm:flex-none text-xs font-bold bg-slate-100 border border-slate-200 rounded-xl px-3 py-2 text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <option value="weight">排序：綜合權重（最需要練）</option>
+              <option value="time">排序：反應最慢（平均秒數）</option>
+              <option value="errRate">排序：錯誤率最高</option>
+              <option value="freq">排序：出現字頻最高</option>
+            </select>
+            <button onclick="startBossTrainingFromAnalysis()" class="w-full sm:w-auto px-4 py-2.5 sm:py-2 bg-rose-600 hover:bg-rose-700 active:bg-rose-800 text-white text-xs font-bold rounded-xl shadow-sm transition">
+              ⚔️ 馬上特訓這些魔王字
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0">
+          <table class="w-full text-left border-collapse min-w-[560px]">
+            <thead>
+              <tr class="border-b border-slate-200 text-xs font-bold text-slate-500 uppercase">
+                <th class="py-3 px-3">排名</th>
+                <th class="py-3 px-3">單字</th>
+                <th class="py-3 px-3">三代倉頡拆碼</th>
+                <th class="py-3 px-3">出現字頻</th>
+                <th class="py-3 px-3">平均耗時</th>
+                <th class="py-3 px-3">錯誤次數 / 率</th>
+                <th class="py-3 px-3">推播權重</th>
+              </tr>
+            </thead>
+            <tbody id="boss-table-tbody" class="divide-y divide-slate-100 text-sm">
+              <!-- JS 動態填入 -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 高頻字熟練度地圖 -->
+      <div class="bg-white rounded-2xl p-4 sm:p-6 shadow-sm border border-slate-200 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base sm:text-lg font-extrabold text-slate-800">🗺️ 高頻字熟練度地圖 (3,000 字分區)</h2>
+            <p class="text-xs text-slate-500">點擊任一字格，即可查看該字的倉頡拆碼與詳細練習數據</p>
+          </div>
+          <!-- 分區切換：1-1000 / 1001-2000 / 2001-3000 -->
+          <div class="inline-flex bg-slate-100 p-1 rounded-xl gap-1 w-full sm:w-auto justify-between sm:justify-start" id="heatmap-chunk-selector">
+            <button onclick="setHeatmapChunk(0)" data-chunk="0" class="hm-chunk-btn flex-1 sm:flex-none px-3 py-2 sm:py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white shadow-sm transition">1 - 1000</button>
+            <button onclick="setHeatmapChunk(1)" data-chunk="1" class="hm-chunk-btn flex-1 sm:flex-none px-3 py-2 sm:py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition">1001 - 2000</button>
+            <button onclick="setHeatmapChunk(2)" data-chunk="2" class="hm-chunk-btn flex-1 sm:flex-none px-3 py-2 sm:py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition">2001 - 3000</button>
+          </div>
+        </div>
+
+        <!-- 統計摘要徽章 -->
+        <div class="flex flex-wrap items-center gap-2 text-xs font-bold" id="heatmap-summary-badges">
+          <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600">⬜ 未練: <span id="cnt-unpracticed">1000</span></span>
+          <span class="px-2.5 py-1 rounded-lg bg-red-100 text-red-700">🟥 卡關: <span id="cnt-red">0</span></span>
+          <span class="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-700">🟨 普通: <span id="cnt-yellow">0</span></span>
+          <span class="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-700">🟩 熟練: <span id="cnt-green">0</span></span>
+        </div>
+
+        <!-- 篩選器與搜尋框 -->
+        <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
+          <div class="flex flex-wrap items-center gap-1.5" id="heatmap-filters">
+            <button onclick="setHeatmapFilter('all')" data-filter="all" class="hm-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-600 text-white transition">全部</button>
+            <button onclick="setHeatmapFilter('red')" data-filter="red" class="hm-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-600 hover:bg-red-50 transition">🟥 紅燈卡關</button>
+            <button onclick="setHeatmapFilter('yellow')" data-filter="yellow" class="hm-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-600 hover:bg-amber-50 transition">🟨 黃燈普通</button>
+            <button onclick="setHeatmapFilter('green')" data-filter="green" class="hm-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-600 hover:bg-emerald-50 transition">🟩 綠燈熟練</button>
+            <button onclick="setHeatmapFilter('unpracticed')" data-filter="unpracticed" class="hm-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-600 hover:bg-slate-200 transition">⬜ 尚未練習</button>
+          </div>
+          <input type="text" id="heatmap-search" oninput="renderHeatmap()" placeholder="搜尋中文字或倉頡碼..." class="px-3 py-2 sm:py-1.5 text-base sm:text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 w-full sm:w-48" />
+        </div>
+
+        <!-- 選中字詳細資訊卡（滑動時固定可見） -->
+        <div id="heatmap-inspector" class="bg-blue-50/90 backdrop-blur-sm border border-blue-200 rounded-xl p-3 sm:p-4 flex flex-wrap items-center justify-between gap-3 sticky top-16 md:top-20 z-10 shadow-sm">
+          <div class="flex items-center gap-3 sm:gap-4">
+            <div id="insp-char" class="w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-white border border-blue-200 flex items-center justify-center text-2xl sm:text-3xl font-black text-slate-800 shadow-sm shrink-0">的</div>
+            <div>
+              <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                <span id="insp-radicals" class="text-base sm:text-lg font-extrabold text-indigo-700">竹日心戈</span>
+                <span id="insp-keys" class="text-xs font-mono font-bold bg-white px-2 py-0.5 rounded border border-slate-200 text-slate-600">HAPI</span>
+                <span id="insp-status" class="text-xs font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-600">尚未練習</span>
+              </div>
+              <p id="insp-metrics" class="text-[11px] sm:text-xs text-slate-600 mt-1">練習次數：0 次 · 平均耗時：-- 秒 · 錯誤次數：0 次 (0%) · 權重：3.0x</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 1000 字網格 -->
+        <div id="heatmap-grid" class="flex flex-wrap gap-1.5 max-h-[420px] overflow-y-auto p-1">
+          <!-- JS 動態生成 -->
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== 單局結算與復盤 Modal ==================== -->
+  <div id="summary-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 shadow-2xl border border-slate-200 space-y-5">
+      <div class="text-center space-y-1">
+        <div id="modal-pb-badge" class="hidden inline-block px-3 py-1 rounded-full bg-amber-100 text-amber-700 text-xs font-black mb-1">
+          🏆 刷新個人歷史最佳紀錄 (PB)！
+        </div>
+        <h2 class="text-xl sm:text-2xl font-black text-slate-800">練習結算成績單</h2>
+        <p id="modal-subtitle" class="text-xs text-slate-500">辛苦了！每次練習都在強化肌肉記憶</p>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 text-center">
+        <div class="bg-blue-50 rounded-2xl p-3">
+          <p class="text-xs font-bold text-blue-500">速度 (CPM)</p>
+          <p id="sum-cpm" class="text-2xl font-black text-blue-700 mt-0.5">0</p>
+        </div>
+        <div class="bg-emerald-50 rounded-2xl p-3">
+          <p class="text-xs font-bold text-emerald-500">正確率</p>
+          <p id="sum-acc" class="text-2xl font-black text-emerald-700 mt-0.5">100%</p>
+        </div>
+        <div class="bg-indigo-50 rounded-2xl p-3">
+          <p class="text-xs font-bold text-indigo-500">總字數</p>
+          <p id="sum-chars" class="text-2xl font-black text-indigo-700 mt-0.5">0</p>
+        </div>
+        <div class="bg-slate-100 rounded-2xl p-3">
+          <p class="text-xs font-bold text-slate-500">時長</p>
+          <p id="sum-dur" class="text-2xl font-black text-slate-700 mt-0.5">0:00</p>
+        </div>
+      </div>
+
+      <!-- 本局最卡的 5 個字 -->
+      <div class="bg-rose-50/70 border border-rose-100 rounded-2xl p-4 space-y-2.5">
+        <h3 class="text-sm font-extrabold text-rose-700 flex items-center gap-1.5">
+          🎯 本局最卡的 5 個字（趁記憶最深瞄一眼！）
+        </h3>
+        <div id="sum-hard-chars" class="space-y-2">
+          <!-- JS 動態填入 -->
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button onclick="closeSummaryModal(); switchTab('dashboard');" class="px-4 py-2.5 rounded-xl text-sm font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+          📊 看進步圖表
+        </button>
+        <button onclick="closeSummaryModal(); resetSession();" class="px-5 py-2.5 rounded-xl text-sm font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-md transition">
+          🔄 再練一局
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 重置確認 Modal ==================== -->
+  <div id="reset-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl space-y-4">
+      <h3 class="text-lg font-black text-slate-800">⚠️ 確定要重置所有紀錄嗎？</h3>
+      <p class="text-sm text-slate-600">這會清除所有 3000 字的熟練度、每日統計與歷史紀錄。建議先點「💾 匯出備份」喔！</p>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeResetModal()" class="px-4 py-2 rounded-xl text-sm font-bold bg-slate-100 hover:bg-slate-200 text-slate-700">取消</button>
+        <button onclick="confirmResetData()" class="px-4 py-2 rounded-xl text-sm font-bold bg-red-600 hover:bg-red-700 text-white">確定清除</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 跨版本共用進度檔 Modal ==================== -->
+  <div id="sync-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-black text-slate-800">🔗 跨版本共用進度檔設定</h3>
+        <button onclick="closeSyncModal()" class="text-slate-400 hover:text-slate-600 font-bold text-lg">✕</button>
+      </div>
+      <p class="text-xs text-slate-600 leading-relaxed">
+        將打字紀錄獨立存在電腦上的一個 <code class="bg-slate-100 px-1.5 py-0.5 rounded font-mono text-indigo-700">.json</code> 檔案中。未來無論怎麼升級或更改網頁版本，只要重新連結這個檔案，就能<b>無縫延續所有打字紀錄</b>，練習過程也會自動同步寫入！
+      </p>
+      <div id="sync-status-box" class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs text-slate-600">
+        目前狀態：<span id="sync-status-text" class="font-bold text-slate-800">尚未綁定本機檔案（僅存於瀏覽器本機快取）</span>
+      </div>
+      <div class="grid grid-cols-1 gap-2.5 pt-1">
+        <button onclick="openExistingSharedFile()" class="w-full px-4 py-3 rounded-xl text-sm font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition flex items-center justify-center gap-2">
+          📂 開啟現有的共用進度檔（延續舊紀錄）
+        </button>
+        <button onclick="createNewSharedFile()" class="w-full px-4 py-3 rounded-xl text-sm font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition flex items-center justify-center gap-2">
+          ✨ 建立新的共用進度檔（首次設定）
+        </button>
+      </div>
+      <p class="text-[11px] text-slate-400 leading-relaxed">
+        💡 小提醒：此功能需使用 Chrome / Edge 桌面版直接開啟 HTML 檔；在手機或平板請使用「💾 匯出備份」與「📂 匯入還原」同樣能完整跨裝置延續喔！
+      </p>
+    </div>
+  </div>
+
+  <!-- ==================== GitHub 雲端自動存檔 Modal ==================== -->
+  <div id="cloud-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 shadow-2xl border border-slate-200 space-y-4">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="text-xl">☁️</span>
+          <h3 class="text-lg font-black text-slate-800">GitHub 雲端自動存檔</h3>
+        </div>
+        <button onclick="closeCloudModal()" class="w-8 h-8 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-600 font-bold text-lg flex items-center justify-center">✕</button>
+      </div>
+
+      <p class="text-xs text-slate-600 leading-relaxed">
+        使用你自己的 <b>GitHub 私密 Gist（Secret Gist）</b> 免費保存打字紀錄。只要在 Mac、iPad、手機都貼上同一組 Token，系統會<b>自動尋找同一份雲端紀錄檔</b>，開啟自動抓取、打字自動存檔！
+      </p>
+
+      <!-- 連線狀態卡片 -->
+      <div id="cloud-status-card" class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 text-xs space-y-1.5">
+        <div class="flex items-center justify-between">
+          <span class="font-bold text-slate-500">連線狀態</span>
+          <span id="cloud-modal-badge" class="px-2 py-0.5 rounded-full font-bold bg-slate-200 text-slate-600">尚未連結</span>
+        </div>
+        <p id="cloud-modal-info" class="text-slate-600">連結後，每局結束與打字期間都會自動備份到你的 GitHub 帳號。</p>
+      </div>
+
+      <!-- 第一次設定引導（未連結時展開） -->
+      <details id="cloud-guide-details" class="bg-sky-50/70 border border-sky-100 rounded-2xl p-3.5 text-xs text-slate-700 space-y-2" open>
+        <summary class="font-extrabold text-sky-800 cursor-pointer select-none">📖 30 秒取得 GitHub Token（只需做一次）</summary>
+        <ol class="list-decimal list-inside space-y-1.5 pt-2 leading-relaxed">
+          <li>
+            點擊快速連結前往 GitHub（已幫你勾好 <code class="bg-white px-1 rounded border border-sky-200 font-mono">gist</code> 權限）：
+            <a href="https://github.com/settings/tokens/new?scopes=gist&description=CangjieTrainerSync" target="_blank" rel="noopener noreferrer" class="inline-block mt-1 px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-bold no-underline">
+              🔑 前往建立 GitHub Token ↗
+            </a>
+          </li>
+          <li>將 <b>Expiration（有效期限）</b> 改為 <b>No expiration（永不過期）</b> 或 90 天。</li>
+          <li>確認下方只勾選 <b>gist</b> → 拉到最底按綠色 <b>Generate token</b>。</li>
+          <li>複製生成的 <code class="bg-white px-1 rounded border border-sky-200 font-mono">ghp_...</code> 金鑰貼到下方並按「儲存並連結」即可！（換 iPad / 手機時貼同一組即可自動同步）</li>
+        </ol>
+      </details>
+
+      <!-- Token 與 Gist ID 輸入區 -->
+      <div class="space-y-3">
+        <div>
+          <label for="cloud-token-input" class="block text-xs font-bold text-slate-700 mb-1">GitHub Personal Access Token（必填）</label>
+          <div class="relative">
+            <input type="password" id="cloud-token-input" autocomplete="off" placeholder="貼上 ghp_ 開頭的金鑰..." class="w-full px-3.5 py-2.5 pr-16 text-sm font-mono bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500" />
+            <button type="button" onclick="toggleTokenVisibility()" id="btn-toggle-token-vis" class="absolute right-2 top-1/2 -translate-y-1/2 px-2 py-1 text-xs font-bold text-slate-500 hover:text-slate-800">顯示</button>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-1">🔒 金鑰只保存在這台裝置的瀏覽器內，絕不會被寫進備份檔或公開出去。</p>
+        </div>
+
+        <div>
+          <label for="cloud-gist-input" class="block text-xs font-bold text-slate-700 mb-1">Gist ID（選填，留空將自動偵測或建立）</label>
+          <input type="text" id="cloud-gist-input" autocomplete="off" placeholder="留空即可，系統會自動找你的雲端檔" class="w-full px-3.5 py-2 text-xs font-mono bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500" />
+        </div>
+      </div>
+
+      <!-- 操作按鈕 -->
+      <div class="space-y-2 pt-1">
+        <button id="btn-cloud-connect" onclick="connectGitHubCloud()" class="w-full px-4 py-3 rounded-xl text-sm font-bold bg-sky-600 hover:bg-sky-700 active:bg-sky-800 text-white shadow-md transition">
+          ☁️ 儲存設定並立即同步
+        </button>
+
+        <!-- 已連線後顯示的進階操作 -->
+        <div id="cloud-connected-actions" class="hidden grid grid-cols-2 gap-2 pt-1">
+          <button onclick="manualCloudPull()" class="px-3 py-2.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+            ⬇️ 從雲端下載覆蓋
+          </button>
+          <button onclick="manualCloudPush()" class="px-3 py-2.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+            ⬆️ 上傳本機覆蓋雲端
+          </button>
+          <button onclick="disconnectGitHubCloud()" class="col-span-2 px-3 py-2 rounded-xl text-xs font-bold bg-rose-50 hover:bg-rose-100 text-rose-600 transition">
+            🔌 中斷這台裝置的雲端連結（不刪除本機與雲端資料）
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast 通知容器 -->
+  <div id="toast-container" class="fixed bottom-4 right-4 left-4 sm:left-auto z-50 flex flex-col items-center sm:items-end gap-2 pointer-events-none"></div>
+
+  <script>
+    // =========================================================================
+    // 1. 完整 3,000 高頻繁體字庫與三代倉頡拆碼表
+    // =========================================================================
+    const RADICAL_MAP = {
+      A: '日', B: '月', C: '金', D: '木', E: '水', F: '火', G: '土',
+      H: '竹', I: '戈', J: '十', K: '大', L: '中', M: '一', N: '弓',
+      O: '人', P: '心', Q: '手', R: '口', S: '尸', T: '廿', U: '山',
+      V: '女', W: '田', X: '難', Y: '卜', Z: '重'
+    };
+
+    const RAW_CANGJIE_DATA = `
+的:HAPI 不:MF 一:M 我:HQI 是:AMYO 人:O 有:KB 了:NN 大:K 國:WIRM 來:DOO 生:HQM 在:KLG 子:ND 們:OAN 中:L 上:YM 他:OPD 時:AGDI 小:NC
+地:GPD 出:UU 以:VIO 學:HBND 可:MNR 自:HBU 這:YYMR 會:OMWA 成:IHS 家:JMSO 到:MGLN 為:IKNF 天:MK 心:P 年:OQ 然:BKF 要:MWV 得:HOAMI 說:YRCRU 過:YBBR
+個:OWJR 著:TJKA 能:IBPP 下:MY 動:HGKS 發:NONHE 臺:GRBG 麼:IDVI 車:JWJ 那:SQNL 行:HOMMN 經:VFMVM 去:GI 好:VND 開:ANMT 現:MGBUU 就:YFIKU 作:OHS 後:HOVIE 多:NINI
+方:YHS 如:VR 事:JLLN 公:CI 看:HQBU 也:PD 長:SMV 面:MWYL 力:KS 起:GORU 裡:LWG 高:YRBR 用:BQ 業:TCTD 你:ONF 因:WK 而:MBLL 分:CSH 市:YLB 於:YSOY
+道:YTHU 外:NIY 沒:ENE 無:OTF 同:BMR 法:EGI 前:TBLN 水:E 電:MBWU 民:RVP 對:TGDI 兒:HXHU 日:A 之:INO 文:YK 當:FBRW 教:JDOK 新:YDHML 意:YTAP 情:PQMB
+所:HSHML 實:JWJC 工:MLM 全:OMG 定:JMYO 美:TGK 理:MGWG 頭:MTMBC 本:DM 明:AB 氣:ONFD 進:YOG 樣:DTGE 都:JANL 主:YG 間:ANA 老:JKP 想:DUP 重:HJWG 體:BBTWT
+山:U 物:HQPHH 知:OKR 手:Q 相:DBU 回:WR 性:PHQM 果:WD 政:MMOK 只:RC 此:YMP 代:OIP 和:HDR 活:EHJR 媽:VSQF 親:YDBUU 化:OP 加:KSR 影:AFHHH 什:OJ
+身:HXH 己:SU 灣:EVFN 機:DVII 部:YRNL 常:FBRLB 見:BUHU 其:TMMC 正:MYLM 世:PT 北:LMP 女:V 花:TOP 合:OMR 場:GAMH 海:EOWY 者:JKA 表:QMV 問:ANR 立:YT
+西:MCW 還:YWLV 最:ASJE 感:IRP 告:HGR 度:ITE 光:FMU 點:WFYR 色:NAU 種:HDHJG 少:FH 風:HNHLI 資:IOBUC 她:VPD 期:TCB 利:HDLN 保:ORD 友:KE 樂:VID 關:ANVIT
+品:RRR 書:LGA 金:C 師:HRMLB 產:YHHQM 但:OAM 觀:TGBUU 平:MFJ 太:KI 名:NIR 空:JCM 變:VFOK 安:JV 聲:GESJ 路:RMHER 從:HOOOO 爸:CKAU 口:R 很:HOAV 真:JBMC
+許:YROJ 些:YPMM 又:NK 母:WYI 門:AN 孩:NDYVO 展:STV 像:ONAO 目:BU 信:OYMR 今:OIN 應:IGP 特:HQGDI 十:J 東:DW 入:OH 話:YRHJR 原:MHAF 內:OB 把:QAU
+病:KMOB 白:HA 星:AHQM 員:RBUC 提:QAMO 總:VFHWP 愛:BBPE 畫:LGWM 走:GYO 片:LLML 眼:BUAV 比:PP 統:VFYIU 由:LW 界:WOLL 受:BBE 使:OJLK 朋:BB 通:YNIB 球:MGIJE
+別:RSLN 已:SU 覺:HBBUU 廣:ITMC 計:YRJ 結:VFGR 接:QYTV 選:YRUC 打:QMN 先:HGHU 才:DH 認:YRSIP 候:OLNK 望:YBHG 神:IFLWL 何:OMNR 處:YPHEN 放:YSOK 做:OJRK 題:AOMBC
+向:HBR 位:OYT 收:VLOK 運:YBJJ 三:MMM 建:NKLQ 數:LVOK 解:NBSHQ 流:EYIU 形:MTHHH 量:AMWG 再:MGB 兩:MLBO 清:EQMB 馬:SQSF 童:YTWG 式:IPM 直:JBMM 傳:OJII 難:TOOG
+管:HJRR 院:NLJMU 快:PDK 造:YHGR 記:YRSU 必:PH 視:IFBUU 設:YRHNE 次:IMNO 引:NL 音:YTA 報:GJSLE 滿:ETLB 術:HOICN 命:OMRL 社:IFG 月:B 演:EJMC 交:YCK 司:SMR
+住:OYG 育:YIB 聽:SGJWP 商:YCBR 反:HE 幾:VIHI 邊:YHUS 父:CK 至:MIG 舉:HCQ 醫:SEMCW 系:HVIF 治:EIR 給:VFOMR 任:OHG 轉:JJJII 導:YUDI 辦:YJKSJ 喜:GRTR 園:WGRV
+土:G 遠:YGRV 價:OMWC 科:HDYJ 怎:HSP 四:WC 非:LMYYY 區:SRRR 歡:TGNO 完:JMMU 往:HOYG 二:MM 南:JBTJ 容:JCOR 服:BSLE 近:YHML 調:YRBGR 字:JND 指:QPA 象:NAPO
+校:DYCK 林:DD 未:JD 程:HDRHG 改:SUOK 求:IJE 始:VIR 帶:KPBLB 失:HQO 制:HBLN 精:FDQMB 務:NHOKS 更:MLWK 每:OWYI 紅:VFM 陸:NLGCG 笑:HHK 輕:JJMVM 吃:RON 節:HAIL
+強:NILI 單:RRWJ 石:MR 古:JR 深:EBCD 房:HSYHS 整:DKMYM 專:JIDI 論:YROMB 等:HGDI 投:QHNE 考:JKYS 斯:TCHML 陽:NLAMH 功:MKS 遊:YYSD 推:QOG 語:YRMMR 念:OINP 英:TLBK
+研:MRMT 樹:DGTI 張:NSMV 創:ORLN 環:MGWLV 型:MNG 便:OMLK 興:HXBC 速:YDL 義:TGHQI 落:TEHR 達:YGTQ 戰:RJI 質:HLBUC 示:MMF 思:WP 濟:EYX 營:FFBRR 讀:YRGWC 縣:BFHVF
+費:LNBUC 客:JHER 賽:JTCC 持:QGDI 華:TMTJ 火:F 青:QMB 線:VFHAE 格:DHER 河:EMNR 熱:GIF 識:YRYIA 共:TC 故:JROK 離:YBOG 決:EDK 王:MG 呢:RSP 腦:BVVW 連:YJWJ
+團:WJII 步:YLMH 卻:CRSL 取:SJE 布:KLB 消:EFB 男:WKS 黃:TMWC 言:YMMR 類:FKMBC 死:MNP 包:PRU 亞:MLLM 際:NLBOF 士:JM 眾:WLOOO 黨:FBRWF 照:ARF 且:BM 早:AJ
+飛:NOHTO 及:NHE 參:IIIH 究:JCKN 寫:JHXF 易:APHH 備:OTHB 基:TCG 景:AYRF 算:HBUT 半:FQ 各:HER 角:NBG 件:OHQ 府:IODI 雖:RIOG 夫:QO 響:VLYTA 爭:BSD 細:VFW
+或:IRM 軍:BJWJ 叫:RVL 足:RYO 議:YRTGI 苦:TJR 食:OIAV 第:HNLH 香:HDA 德:HOJWP 技:QJE 元:MMU 史:LK 城:GIHS 紀:VFSU 它:JP 條:OLOD 境:GYTU 排:QLMY 與:HXYC
+藝:TGII 標:DMWF 該:YRYVO 斷:VIHML 集:OGD 器:RRIKR 養:TOIAV 企:OYLM 態:IPP 切:PSH 助:BMKS 夜:YONK 準:EGJ 雨:MLBY 根:DAV 聯:SJVIT 終:VFHEY 除:NLOMD 權:DTRG 乎:HFD
+領:OIMBC 錢:CII 案:JVD 驗:SFOMO 勢:GIKS 奇:KMNR 黑:WGF 並:TTC 百:MA 規:QOBUU 顯:AFMBC 具:BMMC 萬:TWLB 存:KLND 底:IHPM 將:VMBDI 圖:WRYW 晚:ANAU 歷:MDYLM 詩:YRGDI
+低:OHPM 拉:QYT 座:IOOG 春:QKA 約:VFPI 希:KKLB 假:ORYE 預:NNMBC 官:JRLR 似:OVIO 獨:KHWLI 增:GCWA 即:AISL 坐:OOG 木:D 鄉:VHIIL 首:THBU 找:QI 刻:YOLN 爾:MFBK
+需:MBMBL 草:TAJ 久:NO 五:MDM 戲:YTI 室:JMIG 局:SSR 絕:VFSHU 確:MROBG 續:VFGWC 率:YIOJ 效:YKOK 油:ELW 留:HHW 克:JRHU 例:OMNN 溫:EWOT 衣:YHV 里:WG 班:MGILG
+洲:EILL 證:YRNOT 嚴:RRMMK 組:VFBM 況:ERHU 裝:VGYHV 值:OJBM 極:DMEM 亮:YRBU 味:RJD 令:OINI 須:HHMBC 廠:IFBK 弟:CNLH 港:ETCU 護:YRTOE 願:MFMBC 哥:MRNR 腳:BCRL 料:FDYJ
+則:BCLN 銀:CAV 查:DAM 習:SMHA 製:HNYHV 雄:KIOG 健:ONKQ 訴:YRHMY 注:EYG 痛:KNIB 血:HBT 狀:VMIK 登:NOMRT 越:GOIV 族:YSOOK 龍:YBYSP 省:FHBU 級:VFNHE 葉:TPTD 跟:RMAV
+劇:YOLN 蘭:TANW 異:WTC 趣:GOSJE 魚:NWF 職:SJYIA 請:YRQMB 居:SJR 源:EMHF 隨:NLYKB 優:OMBE 李:DND 配:MWSU 舞:OTNIQ 險:NLOMO 破:MRDHE 壓:MKG 防:NLYHS 股:BHNE 歌:MRNO
+列:MNLN 農:TWMMV 般:HYHNE 福:IFMRW 密:JPHU 嗎:RSQF 緊:SEVIF 謝:YRHHI 充:YIHU 皮:DHE 玩:MGMMU 策:HDB 維:VFOG 麗:MMBBP 旅:YSOHV 傷:OOAH 吸:RNHE 禮:IFTWT 印:HPSL 超:GOSHR
+被:LDHE 試:YRIPM 談:YRFF 背:LPB 支:JE 甚:TMMV 銷:CFB 館:OIJRR 息:HUP 千:HJ 財:BCDH 雙:OGE 靜:QBBSD 曾:CWA 漸:EJJL 買:WLBUC 否:MFR 送:YTK 升:HT 站:YTYR
+係:OHVF 微:HOUUK 修:OLOH 巴:AU 寶:JMUC 致:MGOK 汽:EOMN 急:NSP 素:QMVIF 驚:TKSQF 野:WGNIN 供:OTC 良:IAV 適:YYCB 積:HDQMC 牛:HQ 招:QSHR 八:HO 阿:NLMNR 懷:PYWV
+洋:ETQ 課:YRWD 答:HOMR 獎:VIIK 屋:SMIG 唱:RAA 模:DTAK 羅:WLVFG 藥:TVID 跑:RMPRU 綠:VFVNE 盡:LMFBT 怕:PHA 待:HOGDI 夠:NNPR 突:JCIK 初:LSH 康:ILE 差:TQM 減:EIHR
+燈:FNOT 票:MWMMF 復:HOOAE 臉:BOMO 施:YSOPD 較:JJYCK 益:TCBT 獲:KHTOE 講:YRTTB 讓:YRYRV 冷:IMOII 負:NBUC 善:TGTR 簡:HANA 止:YLM 害:JQMR 構:DTTB 錯:CTA 酒:EMCW 另:RKS
+慢:PAWE 輪:JJOMB 拿:OMRQ 操:QRRD 岸:UMMJ 稱:HDBGB 層:SCWA 靈:MBRRM 筆:HLQ 隊:NLTPO 雲:MBMMI 富:JMRW 據:QYPO 倒:OMGN 智:ORA 飯:OIHE 樓:DLWV 竟:YTAHU 依:OYHV 雜:YDOG
+仍:ONHS 委:HDV 散:TBOK 紙:VFHVP 庭:INKG 坡:GDHE 毒:QMWYI 顧:HGMBC 停:OYRN 評:YRMFJ 聞:ANSJ 賣:GWLC 檢:DOMO 毛:HQU 款:GFNO 責:QMBUC 店:IYR 擔:QNCR 幫:GIHAB 船:HYCR
+歐:SRNO 牙:MVDH 限:NLAV 臨:SLORR 婦:VSMB 擎:TKQ 迷:YFD 板:DHE 換:QNBK 沙:EFH 歲:YMIHH 典:TBC 群:SRTQ 午:OJ 彩:BDHHH 採:QBD 段:HJHNE 免:NAHU 競:YUYTU 吧:RAU
+六:YC 田:W 錄:CVNE 察:JBOF 衛:HODQN 永:INE 周:BGR 隻:OGE 舊:TOGX 句:PR 乾:JJON 追:YHRR 戶:HS 夏:MUHE 執:GJKNI 波:EDHE 穿:JCMVH 堂:FBRG 礙:MRPKO 忙:PYV
+幼:VIKS 織:VFYIA 威:IHMV 缺:OUDK 革:TLJ 恐:MNP 盤:HEBT 卡:YMY 沉:EBHU 忽:PHP 妹:VJD 劃:LMLN 討:YRDI 繼:VFVVI 休:OD 染:END 逐:YMSO 鐵:CJIG 怪:PEG 貨:OPBUC
+悲:LYP 號:RSYPU 牠:HQPD 婚:VHPA 寒:JTCY 志:GP 江:EM 激:EHSK 擊:JEQ 竹:H 勞:FFBKS 遺:YLMC 夢:TWLN 圍:WDMQ 窗:JCHWK 降:NLHEQ 街:HOGGN 幕:TAKB 呼:RHFD 熟:YIF
+鏡:CYTU 睡:BUHJM 忘:YVP 村:DDI 九:KN 派:EHHV 殺:KCHNE 尋:SMMRI 菜:TBD 拍:QHA 附:NLODI 鳥:HAYF 稅:HDCRU 置:WLJBM 島:HAYU 烈:MNF 退:YAV 移:HDNIN 療:KKCF 徵:HOUGK
+跳:RMLMO 宋:JD 勝:BFQS 曲:TW 探:QBCD 訪:YRYHS 植:DJBM 伯:OHA 朝:JJB 協:JKSS 訊:YRNJ 畢:WTJ 浪:EIAV 普:TCA 餐:YEOIV 剛:BULN 洗:EHGU 短:OKMRT 補:LIJB 啊:RNLR
+控:QJCM 迎:YHVL 耳:SJ 左:KM 牌:LLHHJ 警:TKYMR 尼:SP 略:WHER 塊:GHI 掉:QYAJ 圓:WRBC 材:DDH 掌:FBRQ 右:KR 帝:YBLB 搖:QBOU 京:YRF 陳:NLDW 測:EBCN 肉:OBO
+售:OGR 雪:MBSM 秋:HDF 救:IEOK 賞:FBRBC 亂:BBU 潮:EJJB 皇:HAMG 湖:EJRB 守:JDI 射:HHDI 雞:BKOG 貴:LMBUC 煙:FMWG 露:MBRMR 避:YSRJ 藏:TIMS 宜:JBM 額:JRMBC 七:JU
+抗:QYHN 享:YRND 鼓:GTJE 屬:SYYI 購:BCTTB 頂:MNMBC 疑:PKNIO 宮:JRHR 睛:BUQMB 冰:IME 透:YHDS 障:NLYTJ 困:WD 慶:IXE 宣:JMAM 旁:YBYHS 洞:EBMR 巨:SS 趕:GOAMJ 姐:VBM
+若:TKR 律:HOLQ 症:KMYM 陰:NLOII 順:LLLC 階:NLPPA 擇:QWLJ 承:NNQO 幸:GTJ 歸:HMSMB 豐:UJMRT 鐘:CYTG 遇:YWLB 端:YTUMB 擁:QYVG 默:WFIK 橋:DHKB 盛:ISBT 編:VFHSB 廳:ISGP
+託:YRHP 州:ILIL 訓:YRLLL 敗:BCOK 翻:HWSMM 危:NMSU 婆:EEV 抱:QPRU 骨:BBB 僅:OTLM 範:HJJU 壞:GYWV 茶:TOD 麻:IJCC 紛:VFCSH 棒:DQKQ 奶:VNHS 誰:YROG 私:HDI 鬆:SHDCI
+娘:VIAV 堅:SEG 博:JIBI 淡:EFF 嘴:RYPB 季:HDND 納:VFOB 尤:IKU 肯:YMB 隆:NLHEM 介:OLL 玉:MGI 倫:OOMB 惡:MMP 游:EYSD 彈:NRRJ 練:VFDWF 蟲:LILII 陣:NLJWJ 揮:QBJJ
+絲:VFVIF 兵:OMC 患:LLP 餘:OIOMD 飲:OINO 央:LBK 閒:ANB 暗:AYTA 鮮:NFTQ 冬:HEY 績:VFQMC 武:MPYLM 觸:NBWLI 章:YTAJ 頓:PUMBC 榮:FFBD 緣:VFVNO 髮:SHIKK 融:MBLMI 鎮:CJBC
+努:VEKS 奧:HBK 播:QHDW 途:YOMD 哈:ROMR 佳:OGG 築:HMND 醒:MWAHM 桃:DLMO 床:ID 巧:MMVS 珠:MGHJD 淚:EHSK 煩:FMBC 牆:VMGOW 索:JBVIF 遍:YHSB 亡:YV 脫:BCRU 豆:MRT
+述:YIJC 殘:MNII 付:ODI 聖:SRHG 妻:JLV 隱:NLBMP 喝:RAPV 漢:ETLO 釋:HDWLJ 秀:HDNHS 俗:OCOR 哪:RSQL 敢:MJOK 距:RMSS 瓜:HVIO 淨:EBSD 縮:VFJOA 禁:DDMMF 固:WJR 抽:QLW
+揚:QAMH 概:DAIU 燒:FGGU 尊:TWDI 憶:PYTP 米:FD 忍:SIP 孔:NDU 哭:RRIK 呀:RMVH 尾:SHQU 佛:OLLN 暴:ATCE 珍:MGOHH 幣:FKLB 括:QHJR 航:HYYHN 域:GIRM 跡:RMYLC 攝:QSJJ
+互:MVNM 培:GYTR 楚:DDNYO 擴:QITC 祖:IFBM 啟:HROK 漫:EAWE 衝:HOHGN 尺:SO 掛:QGGY 訂:YRMN 針:CJ 握:QSMG 詞:YRSMR 藍:TSIT 架:KRD 爺:CKSJL 桌:YAD 壁:SJG 謂:YRWB
+幅:LBMRW 箱:HDBU 伸:OLWL 延:NKHYM 妙:VFH 挑:QLMO 泥:ESP 炎:FF 拜:HQMQJ 胞:BPRU 隔:NLMRB 唯:ROG 封:GGDI 胡:JRB 慮:YPWP 份:OCSH 仔:OND 敬:TROK 懂:PTHG 核:DYVO
+偏:OHSB 媒:VTMD 滋:ETVI 刊:MJLN 版:LLHE 冠:BMUI 疾:KOK 偶:OWLB 刺:DBLN 乘:HDLP 授:QBBE 峰:UHEJ 慧:QJSMP 蓮:TYJJ 鬧:LNYLB 束:DL 副:MWLN 荷:TOMR 宗:JMMF 脈:BHHV
+慣:PWJC 璃:MGYUB 奮:KOGW 閃:ANO 齊:YX 震:MBMMV 蘇:TNFD 丹:BY 塞:JTCG 貝:BUC 誌:YRGP 摩:IDQ 寬:JTBI 厚:MAND 劉:HCLN 含:OINR 尚:FBR 靠:HGRLY 析:DHML 狗:KHPR
+偷:OOMN 祕:IFPH 駕:KRSQF 辛:YTJ 液:EYOK 審:JHDW 項:MMBC 穩:HDBMP 伴:OFQ 壯:VMG 惜:PTA 爬:HOAU 替:QOA 雅:MHOG 駛:SFLK 伊:OSK 均:GPIM 映:ALBK 棄:YITD 蓋:TGIT
+誠:YRIHS 誤:YRRVK 楊:DAMH 溪:EBVK 申:LWL 晨:AMMV 蛋:NOLMI 折:QHML 純:VFPU 鬼:HI 宇:JMD 森:DDD 憂:MBPHE 套:KSMI 灰:KF 輸:JJOMN 欣:HLNO 軟:JJNO 塑:TBG 顏:YHMBC
+判:FQLN 袋:OPYHV 幹:JJOMJ 塔:GTOR 勇:NBKS 柔:NHD 週:YBGR 載:JIJWJ 雷:MBW 吉:GR 批:QPP 玻:MGDHE 貿:HHBUC 旦:AM 硬:MRMLK 席:ITLB 祥:IFTQ 茂:TIH 寧:JPBN 叔:YFE
+複:LOAE 誕:YRNKM 乏:HINO 愈:OMBP 犯:KHSU 孫:NDHVF 橫:DTMC 舒:ORNIN 凡:HNI 飾:OIOLB 繁:OKVIF 朗:IIB 暑:AJKA 潔:EQHF 仙:OU 肥:BAU 貼:BCYR 溝:ETTB 鼻:HUWML 孤:NDHVO
+宙:JLW 輔:JJIJB 鞋:TJGG 鋼:CBTU 廢:INOE 沿:ECR 糖:FDILR 甘:TM 逃:YLMO 輝:FUBJJ 勵:MBKS 估:OJR 儘:OLMT 您:OFP 涼:EYRF 虛:YPTM 丈:JK 怨:NUP 網:VFBTV 昏:HPA
+松:DCI 泰:QKE 鬥:LN 莫:TAK 聚:SEOOO 擺:QWLP 零:MBOII 弱:NMNIM 覆:MWHOE 獻:YBIK 遭:YTWA 諾:YRTKR 刀:SH 仰:OHVL 姑:VJR 昨:AHS 累:WVIF 晶:AAA 啦:RQYT 魯:NWFA
+汙:EMD 扭:QNG 促:ORYO 偉:ODMQ 陶:NLPOU 惱:PVVW 椅:DKMR 監:SIBT 狂:KHMG 滑:EBBB 既:AIMVU 堆:GOG 滅:EIHF 尖:FK 裂:MNYHV 摸:QTAK 旗:YSOTC 烏:HRYF 損:QRBC 緩:VFBME
+彼:HODHE 泉:HAE 浮:EBND 瓶:TTMVN 閉:ANDH 塵:IPG 貌:BHHAU 繪:VFOMA 末:DJ 喊:RIHR 迴:YWR 紹:VFSHR 慈:TVIP 洛:EHER 粉:FDCSH 傾:OPMC 貓:BHTW 齡:YUOII 殊:MNHJD 揭:QAPV
+罪:WLLMY 鄭:TKNL 兄:RHU 弄:MGT 診:YROHH 肌:BHN 谷:COR 圈:WFQU 莊:TVMG 貪:OINC 滾:EYCV 膚:YPWB 衡:HONKN 阻:NLBM 暖:ABME 幻:VIS 吹:RNO 恩:WKP 齒:YMUOO 乳:BDU
+拔:QIKK 爆:FATE 豪:YRBO 賴:DLSHC 瓦:MVNI 虎:YPHU 署:WLJKA 亦:YLNC 胸:BPUK 裁:JIYHV 搭:QTOR 瑞:MGUMB 儀:OTGI 奔:KJT 琴:MGOIN 仁:OMM 彎:VFN 枝:DJE 符:HODI 聰:SJHWP
+奏:QKHK 窮:JCHHN 哀:YRHV 漂:EMWF 撞:QYTG 鄰:FQNL 迫:YHA 徑:HOMVM 潛:EMUA 臟:BTIS 汗:EMJ 毫:YRBU 凱:UTHN 酸:MWICE 托:QHP 攻:MOK 冒:ABU 懸:BFP 耐:MBDI 賓:JMHC
+吳:RVNK 荒:TYVU 匯:SEOG 戀:VFP 梅:DOWY 壽:GNMI 豬:MOJKA 腐:IIOBO 澳:EHBK 占:YR 蒙:TBMO 濃:ETWV 混:EAPP 搶:QOIR 縱:VFHOO 惠:JIP 肝:BMJ 郵:HMNL 抓:QHLO 岩:UMR
+忠:LP 返:YHE 敵:YBOK 緒:VFJKA 噴:RJTC 頻:YHMBC 干:MJ 描:QTW 番:HDW 潤:EANG 繞:VFGGU 按:QJV 苗:TW 寂:JYFE 踏:RMEA 插:QHJX 稚:HDOG 滴:EYCB 稿:HDYRB 敏:OYOK
+振:QMMV 篇:HHSB 薄:TEII 丁:MN 抵:QHPM 祝:IFRHU 董:THJG 遲:YSYQ 檔:DFBW 彷:HOYHS 渡:EITE 轎:JJHKB 麥:JONI 池:EPD 序:ININ 郎:IINL 嘆:RTLO 驅:SFSRR 坦:GAM 泡:EPRU
+哲:QLR 眠:BURVP 寄:JKMR 粗:FDBM 陷:NLNHX 甲:WL 羊:TQ 輯:JJRSJ 籍:HQDA 朵:HND 貧:CSHC 糊:FDJRB 闆:ANRRR 杜:DG 津:ELQ 旋:YSONO 漲:ENSV 曉:AGGU 飄:MFHNI 彿:HOLLN
+吐:RG 圾:GNHE 垃:GYT 徐:HOOMD 悅:PCRU 膽:BNCR 某:TMD 庫:IJWJ 梁:EID 閱:ANCRU 墨:WGFG 魔:IDHI 呈:RHG 峽:UKOO 巡:YVVV 覽:SWBUU 悄:PFB 牽:YVBQ 焦:OGF 戴:JIWTC
+奪:KOGI 耶:SJNL 胎:BIR 徒:HOGYO 悟:PMMR 悠:OKP 斜:ODYJ 傑:ONQD 搬:QHYE 蒼:TOIR 豔:UTGIT 幽:UVII 喪:GRRV 擠:QYX 辭:BBYTJ 刷:SBLN 剪:TBNH 稀:HDKKB 萊:TDOO 債:OQMC
+腿:BYAV 磨:IDMR 怒:VEP 捉:QRYO 嬰:BCV 娃:VGG 棋:DTMC 蝶:LIPTD 爐:FYPT 夕:NI 君:SKR 聊:SJHHL 魂:MIHI 讚:YRHUC 予:NINN 赤:GLNC 唐:ILR 暫:JLA 屏:STT 恨:PAV
+曼:AWLE 啡:RLMY 諸:YRJKA 韓:JJDMQ 擾:QMBE 躍:RMSMG 臣:SLSL 拒:QSS 垂:HJTM 姿:IOV 貞:YBUC 宿:JOMA 祭:BOMMF 咖:RKSR 借:OTA 勒:TJKS 殖:MNJBM 碗:MRJNU 遷:YMWU 礎:MRDDO
+掃:QSMB 雕:BROG 麵:JNMWL 肩:HSB 埃:GIOK 痕:KAV 碼:MRSQF 鎖:CFBC 尿:SE 肚:BG 勁:MMKS 勤:TMKS 井:TT 措:QTA 姓:VHQM 抬:QIR 梯:DCNH 湯:EAMH 紫:YPVIF 醉:MWYOJ
+眉:AHBU 欲:CRNO 匆:PKK 側:OBCN 淺:EII 貸:OPBUC 鼠:HXVYV 擦:QJBF 霧:MBNHS 召:SHR 杯:DMF 胖:BFQ 俱:OBMC 甜:HRTM 猶:KHTCW 膠:BSMH 闊:ANEHR 姨:VKN 衰:YWMV 腔:BJCM
+壇:GYWM 藉:TQDA 騎:SFKMR 盒:OMRT 戒:IT 券:FQSH 采:BD 紐:VFNG 殿:SCHNE 遙:YBOU 攀:DDKQ 川:LLL 奉:QKQ 姊:VLXH 捐:QRB 耀:FUSMG 捕:QIJB 循:HOHJU 菌:TWHD 碰:MRTTC
+輩:LYJWJ 昌:AA 宴:JAV 捷:QJLO 跨:RMKMS 槍:DOIR 贈:BCCWA 譯:YRWLJ 串:LL 拖:QOPD 俄:OHQI 桂:DGG 帳:LBSMV 碎:MRYOJ 詳:YRTQ 瘦:KHXE 澤:EWLJ 泳:EINE 租:HDBM 輛:JJMLB
+獵:KHVVV 籠:HYBP 屈:SUU 恢:PKF 飽:OIPRU 褲:LIJJ 叢:TCTE 騰:BFQF 爛:FANW 囊:JBRRV 吾:MMR 躲:HHHND 嘉:GRTR 徹:HOYBK 挖:QJCN 鍵:CNKQ 銅:CBMR 棉:DHAB 溼:EMVG 暢:LLAMH
+嚇:RGCC 鴻:EMHF 伏:OIK 呆:RD 宏:JKI 堡:ODG 腰:BMWV 腸:BAMH 稻:HDBHX 丟:HGI 奈:KMMF 舍:OMJR 柯:DMNR 癌:KRRU 籌:HGNI 妞:VNG 秦:QKHD 悉:HDP 愁:HFP 黎:HHOE
+邀:YHSK 扮:QCSH 拾:QOMR 割:JRLN 后:HMR 廚:IGTI 薪:TYDL 蹤:RMHOO 獸:RRIK 疼:KHEY 廂:IDBU 援:QBME 脹:BSMV 氧:ONTQ 捨:QOMR 腹:BOAE 碧:MAMR 鳳:HNMAF 罷:WLIBP 蟻:LITGI
+猛:KHNDT 帽:LBABU 嘗:FBRPA 夾:KOO 迅:YNJ 侵:OSME 迪:YLW 葡:TPIB 厲:MTWB 災:VVF 軌:JJKN 埋:GWG 雀:FOG 鋪:CIJB 燃:FBKF 兼:TXC 猜:KHQMB 貫:WJBUC 督:YEBU 裕:LCOR
+撒:QTBK 燕:TLPF 頸:MMMBC 瞭:BUKCF 虧:YGMMS 蹈:RMBHX 薩:TNLM 疊:WWWM 柏:DHA 賀:KRBUC 碑:MRHHJ 敲:YBYE 韻:YARBC 墓:TAKG 謀:YRTMD 賺:BCTXC 臘:BVVV 籃:HSIT 柱:DYG 疏:NMYIU
+剩:HPLN 筋:HBKS 縫:VFYHJ 吵:RFH 耕:QDTT 盟:ABBT 廟:IJJB 擬:QPKO 懼:PBUG 秘:HDPH 漁:ENWF 賢:SEBUC 撿:QOMO 羽:SMSIM 氛:ONCSH 勃:JDKS 炸:FHS 涯:EMGG 棵:DWD 塗:EDG
+膀:BYBS 慰:SIP 簽:HOMO 宅:JHP 牧:HQOK 添:EHKP 稍:HDFB 廉:ITXC 獅:KHHRB 漠:ETAK 併:OTT 萄:TPOU 罵:WLSQF 朱:HJD 掘:QSUU 盜:EOBT 催:OUOG 乃:NHS 扣:QR 劫:GIKS
+址:GYLM 肅:LX 禍:IFBBR 翠:SMYOJ 錦:CHAB 趨:GOPUU 贊:HUBUC 礦:MRITC 灑:EMMP 艾:TK 扶:QQO 沖:EL 昂:AHVL 粒:FDYT 琳:MGDD 詢:YRPA 厭:MABK 夥:WDNIN 罰:WLYRN 佈:OKLB
+陪:NLYTR 廊:IIIL 蛙:LIGG 邁:YTWB 契:QHK 疫:KHNE 盆:CSHT 崇:UJMF 惑:IMP 溜:EHHW 臂:SJB 孟:NDBT 愉:POMN 違:YDMQ 凝:IMPKO 盈:NSBT 胃:WB 趙:GOFB 閣:ANHER 鴨:WLHAF
+寸:DI 枯:DJR 炮:FPRU 陌:NLMA 疲:KDHE 慘:PIIH 孝:JKND 紋:VFYK 耗:QDHQU 跌:RMHQO 傲:OGSK 鈴:COII 鳴:RHAF 憐:PFDQ 憲:JQMP 刑:MTLN 卷:FQSU 凍:IMDW 淋:EDD 販:BCHE
+膜:BTAK 憑:IFP 櫻:DBCV 脂:BPA 慎:PJBC 榜:DYBS 赫:GCGLC 辯:YJYRJ 襲:YPYHV 炒:FFH 桿:DAMJ 截:JIOG 綿:VFHAB 寵:JYBP 鑽:CHUC 廷:NKHG 寓:JWLB 湧:ENBS 逼:YMRW 慕:TAKP
+劑:YXLN 嶺:UOIC 顆:WDMBC 冊:BT 汁:EJ 寺:GDI 吟:ROIN 晒:AMCW 涉:EYLH 袖:LLW 鹿:IXP 絡:VFHER 頒:CHMBC 蜜:JPHI 氏:HVP 貢:MBUC 釘:CMN 逢:YHEJ 馳:SFPD 寞:JTAK
+膨:BGTH 悶:ANP 憤:PJTC 撲:QTCO 艱:TOAV 殼:GNHNE 毀:HGHNE 綜:VFJMF 余:OMD 茫:TEYV 煞:NKF 瘋:KHNI 繩:VFRXU 抑:QHVL 邦:QJNL 莖:TMVM 猴:KHONK 勉:NUKS 姻:VWK 皆:PPHA
+挺:QNKG 渴:EAPV 獄:KHYRK 蟹:NQLMI 鑑:CSIT 吞:HKR 牢:JHQ 拼:QTT 翁:CISM 艇:HYNKG 撐:QFBQ 舌:HJR 佩:OHNB 斑:MGYKG 漏:ESMB 遞:YHYU 鄧:NTNL 鍋:CBBR 馨:GEHDA 巷:TCRU
+淑:EYFE 袍:LPRU 餅:OITT 鋒:CHEJ 樸:DTCO 蹟:RMQMC 攤:QTOG 鷹:IGHAF 拓:QMR 慌:PTYU 儲:OYRA 盪:EHBT 孕:NSND 郊:YKNL 浴:ECOR 喻:ROMN 搜:QHXE 矮:OKHDV 漆:EDOE 蓄:TYVW
+誘:YRHDS 撫:QOTF 躺:HHFBR 曆:MDA 錶:CQMV 纏:VFIWG 玫:MGOK 肢:BJE 芽:TMVH 蒂:TYBB 餓:OIHQI 芳:TYHS 柳:DHHL 倍:OYTR 逝:YQHL 蜂:LIHEJ 箭:HTBN 緻:VFMGK 噪:RRRD 黏:HEYR
+灌:ETRG 坑:GYHN 翅:JESMM 豈:UMRT 堪:GTMV 敦:YDOK 渾:EBJJ 筒:HBMR 罩:WLYAJ 蒸:TNEF 頗:DEMBC 潑:ENOE 駐:SFYG 辨:YJILJ 妨:VYHS 霍:MBOG 勸:TGKS 贏:YRBBN 霸:MBTJB 斤:HML
+汪:EMG 妮:VSP 恆:PMBM 准:IMOG 敘:ODOK 釣:CPI 鵝:HIHAF 洪:ETC 俯:OIOI 掩:QKLU 菸:TYSY 菲:TLMY 菊:TPFD 窩:JCBBR 穀:GDHNE 卑:HHJ 肺:BJB 糕:FDTGF 斗:YJ 侍:OGDI
+旺:AMG 臥:SLO 柴:YPD 陵:NLGCE 慾:COP 毅:YOHNE 蝴:LIJRB 磚:MRJII 罕:BCMJ 兔:NUI 姆:VWYI 傘:OOOJ 晴:AQMB 酬:MWILL 摘:QYCB 譽:HCYMR 扎:QU 欠:NO 叮:RMN 吊:RLB
+卵:HHSLI 泛:EHIO 芭:TAU 缸:OUM 淘:EPOU 喚:RNBK 葛:TAPV 灘:ETOG 亭:YRBN 瑟:MGPH 瑰:MGHI 丘:OM 械:DIT 涵:ENUE 傻:OHCE 瑪:MGSQF 劍:OOLN 謠:YRBOU 穫:HDTOE 曰:A
+伙:OF 匠:SHML 咬:RYCK 挫:QOOG 牲:HQHQM 浩:EHGR 蚊:LIYK 掙:QBSD 脣:MVB 羨:TGENO 腫:BHJG 誇:YRKMS 碟:MRPTD 箏:HBSD 繡:VFLX 攜:QUOB 蠶:MUALI 恰:POMR 脅:KSKSB 熊:IPF
+遜:YNDF 蔣:TVMI 霞:MBRYE 繫:JEVIF 纖:VFOIM 糾:VFVL 紗:VFFH 逆:YTU 葬:TMPT 嘛:RIJC 甄:MGMVN 碳:MRUMF 扇:HSSMM 頃:PMBC 渦:EBBR 餵:OIWMV 鬱:DDBUH 玄:YVI 拆:QHMY 昆:APP
+屍:SMNP 脆:BNMU 蛇:LIJP 痴:KOKR 銳:CCRU 抖:QYJ 虹:LIM 恭:TCP 晃:AFMU 桑:EEED 窄:JCHS 慨:PAIU 嬌:VHKB 潰:ELMC 狹:KHKOO 匙:AOP 歇:AVNO 奴:VE 舟:HBYI 佔:OYR
+倦:OFQU 紡:VFYHS 郭:YDNL 嫁:VJMO 銘:CNIR 誼:YRJBM 欄:DANW 罐:OUTRG 仿:OYHS 伍:OMDM 昇:AHT 芬:TCSH 珊:MGBT 悔:POWY 敞:FBOK 軸:JJLW 撥:QNOE 翼:SMWTC 薯:TWLA 譬:SJYMR
+驕:SFHKB 征:HOMYM 嫌:VTXC 弊:FKT 磁:MRTVI 蕩:TEAH 污:EMMS 腺:BHAE 餃:OIYCK 魅:HIJD 鴉:MHHAF 燭:FWLI 鍊:CDWF 芙:TQO 凌:IMGCE 烤:FJKS 羞:TQNG 墊:GIG 誦:YRNIB 鞭:TJOMK
+蘆:TYPT 鶴:OGHAF 斥:HMY 妓:VJE 抹:QDJ 倉:OIAR 拳:FQQ 脊:FCB 睜:BUBSD 碌:MRVNE 蔬:TNMU 擋:QFBW 嶼:UHXC 糧:FDAMG 鯨:NFYRF 弦:NYVI 盾:HJBU 盼:BUCSH 毯:HUFF 楞:DWLS
+彰:YJHHH 糞:FDWTC 蕾:TMBW 懶:PDLC 蘿:TWLG 怖:PKLB 扁:HSBT 捏:QHXM 填:GJBC 澎:EGTH 償:OFBC 巢:VVWD 喘:RUMB 喉:RONK 舅:HXWKS 櫃:DSLC 犧:HQTGS 匹:SC 昔:TA 娛:VRVK
+臭:HUIK 惟:POG 煮:JAF 嫩:VDLK 碩:MRMBC 暮:TAKA 憾:PIRP 瞬:BUBBQ 禪:IFRRJ 瀑:EATE 闢:ANSRJ 呵:RMNR 捧:QQKQ 紮:DUVIF 廈:IMUE 歉:TCNO 蔔:TPMW 螺:LIWVF 謙:YRTXC 癮:KNLP
+妝:VMV 卓:YAJ 頁:MBUC 株:DHJD 崖:UMGG 庸:ILB 捲:QFQU 桶:DNIB 焚:DDF 翔:TQSMM 貶:BCHIO 蝦:LIRYE 賦:BCMPM 醜:MWHI 譜:YRTCA 騙:SFHSB 矛:NINH 穴:JC 汝:EV 牡:HQG
+芒:TYV 泊:EHA 玲:MGOII 脖:BJBD 蓬:TYHJ 踐:RMII 駝:SFJP 蕭:TLX 抄:QFH 扯:QYLM 乖:HJLP 屆:SUG 瓷:IOMVN 踩:RMBD 遮:YITF 彌:NMFB 疆:NGMWM 繳:VFHSK 顛:JCMBC 鹽:SWBT
+夷:KN 呂:RHR 帕:LBHA 拋:QKUS 俠:OKOO 喇:RDLN 廁:IBCN 脾:BHHJ 萎:THDV 愚:WBP 酷:MWHGR 賭:BCJKA 燥:FRRD 鑼:CWLG 盲:YVBU 爽:KKKK 喬:HKRBR 欽:CNO 猩:KHAHM 僑:OHKB
+踢:RMAPH 襯:LYDU 犬:IK 挨:QIOK 啞:RMLM 梨:HND 暈:ABJJ 溶:EJCR 蕙:TJIP 濫:ESIT 瞧:BUOGF 鵑:RBHAF 轟:JJJJJ 忌:SUP 赴:GOY 倡:OAA 訝:YRMVH 愧:PHI 跪:RMNMU 遣:YLMR
+蔡:TBOF 橘:DNHB 澡:ERRD 諧:YRPPA 濤:EGNI 霜:MBDBU 雛:PUOG 藩:TEHW 伐:OI 枚:DOK 倘:OFBR 唸:ROIP 註:YRYG 裙:LSKR 蝕:OILMI 裸:LWD 蹲:RMTWI 吱:RJE 妥:BV 肪:BYHS
+咱:RHBU 晉:MIIA 掀:QHLO 逗:YMRT 趁:GOOHH 頑:MUMBC 魄:HAHI 枕:DLBU 芝:TINO 喃:RJBJ 壺:GBLM 棚:DBB 辜:JRYTJ 賊:BCIJ 飼:OISMR 瘧:KYPM 綱:VFBTU 螢:FFBLI 篷:HYHJ 糟:FDTWA
+軀:HHSRR 髒:BBTMT 弗:LLN 剎:KCLN 恍:PFMU 倚:OKMR 崩:UBB 堤:GAMO 瑜:MGOMN 鉛:CCR 誓:QLYMR 皺:PUDHE 謎:YRYFD 謹:YRTLM 鬍:SHJRB 騷:SFEII 髓:BBYKB 仲:OL 吻:RPHH 俊:OICE
+咪:RFD 洩:ELWP 衫:LHHH 戚:IHYMF 莉:THDN 欺:TCNO 惹:TKRP 燦:FYED 顫:YMMBC 巾:LB 允:IHU 勾:PI 匪:SLMY 墜:NOG 壘:WWWG 薦:TIXF 驟:SFSEO 仕:OG 兆:LMUO 屁:SPP
+侯:ONMK 狠:KHAV 哩:RWG 挽:QNAU 爹:CKNIN 劣:FHKS 倆:OMLB 茲:TVII 辱:MVDI 棲:DJLV 僧:OCWA 撰:QRUC 澄:ENOT 膝:BDOE 駱:SFHER 瞪:BUNOT 矚:BUSYI 沾:EYR 畏:WMV 范:TESU
+宵:JFB 恥:SJP 淒:EJLV 淪:EOMB 塢:GHRF 漿:VIE 蔭:TNLI 凸:BSS 矣:IOK 沸:ELLN 娜:VSQL 偽:OIKF 腎:SEB 鼎:BUVML 辣:YJDL 潭:EMWJ 賠:BCYTR 燙:EHF 濱:EJMC 檳:DJMC
+闖:ANSQF 蘋:TYHC 叉:EI 仇:OKN 歧:YMJE 咳:RYVO 唉:RIOK 哦:RHQI 殷:HSHNE 疹:KOHH 梭:DICE 莎:TEFH 喧:RJMM 甦:MKHQM 煌:FHAG 聘:SJLWS 嘻:RGRR 篩:HHRB 聳:HOSJ 藤:TBFE
+虐:YPSM 栗:MWD 狼:KHIAV 笨:HDM 豚:BMSO 煤:FTMD 雌:YMPOG 噹:RFBW 諷:YRHNI 龜:NXU 仗:OJK 披:QDHE 拚:QIT 衍:HOEMN 宰:JYTJ 莓:TOWY 湊:EQKK 犀:SYYQ 絨:VFIJ 菩:TYTR
+溢:ETCT 颱:HNIR 儒:OMBB 鍾:CHJG 隸:DFLE 鬚:SHHHC 狐:KHHVO 昭:ASHR 訣:YRDK 逛:YKHG 墾:BVG 窺:JCQOU 懲:HKP 饋:OILMC 坊:GYHS 役:HOHNE 妳:VNF 岳:OMU 削:FBLN 拱:QTC
+搏:QIBI 睹:BUJKA 僵:OMWM 嘩:RTMJ 蟬:LIRRJ 蠟:LIVVV 驢:SFYPT 卜:Y 朽:DMVS 杉:DHHH 剝:VELN 陡:NLGYO 曹:TWA 搞:QYRB 僚:OKCF 諒:YRYRF 螞:LISQF 遵:YTWI 嚮:VLHBR 醬:VIMCW
+嚷:RYRV 邪:MHNL 泣:EYT 侶:ORHR 砂:MRFH 崗:UBTU 笛:HLW 滔:EBHX 寡:JMCH 懇:BVP 濕:EAVF 瓣:YJHOJ 嚼:RBWI 丸:KNI 叨:RSH 押:QWL 杭:DYHN 帥:HRLB 梳:DYIU 堵:GJKA
+傢:OJMO 惶:PHAG 晰:ADHL 雁:MOOG 募:TAKS 楓:DHNI 綁:VFQJL 蜥:LIDHL 墳:GJTC 撼:QIRP 頰:KOMBC 禱:IFGNI 辮:YJVFJ 釀:MWYRV 辰:MMMV 祈:IFHML 茅:TNIH 斬:JJHML 焉:MYLF 傍:OYBS
+雇:HSOG 僕:OTCO 嘲:RJJB 豎:SEMRT 鋁:CRHR 遼:YKCF 濛:ETBO 輿:HXJC 籲:HOBC 凶:UK 叭:RC 札:DU 泌:EPH 矽:MRNI 拯:QNEM 陋:NLMBV 屑:SFB 栽:JID 衷:YLHV 豹:BHPI
+偵:OYBC 婉:VJNU 掏:QPOU 逸:YNUI 裹:YWDV 蕉:TOGF 旱:AMJ 沛:EJB 禿:HDHU 哇:RGG 竿:HMJ 栓:DOMG 矩:OKSS 棟:DDW 菁:TQMB 溯:ETUB 溺:ENMM 頌:CIMBC 撤:QYBK 濁:EWLI
+膩:BIPC 簷:HNCR 鏽:CLX 戈:I 汰:EKI 拘:QPR 叛:FQHE 冥:BAYC 剖:YRLN 秩:HDHQO 覓:BBUU 鈔:CFH 煥:FNBK 筷:HPDK 銜:HOCMN 緝:VFRSJ 盧:YPWBT 艙:HYOIR 瀉:EJHF 瞻:BUNCR
+櫥:DIGI 簾:HITC 蠅:LIRXU 旨:PA 旬:PA 函:NUE 坪:GMFJ 拭:QIPM 歪:MFMYM 冤:BNUI 峻:UICE 挪:QSQL 浸:ESME 掠:QYRF 淵:ELXL 揀:QDWF 盞:IIBT 凳:NOMRN 綢:VFBGR 締:VFYBB
+橡:DNAO 穆:HDHAH 澀:ESIM 簇:HYSK 瀟:ETLX 簿:HEII 襟:LDDF 襖:LHBK 灶:FG 刮:HRLN 卒:YOOJ 卸:OMSL 陀:NLJP 卿:HHAIL 畔:WFQ 飢:OIHN 眷:FQBU 棕:DJMF 腕:BJNU 媳:VHUP
+詮:YROMG 賄:BCKB 榴:DHHW 槽:DTWA 褐:LAPV 賜:BCAPH 錫:CAPH 黛:OPWGF 邏:YWLG 鷺:RRHAF 汀:EMN 帆:LBHNI 狄:KHF 宛:JNIU 洶:EPUK 桐:DBMR 躬:HHN 御:HOOML 梵:DDHNI 奠:TWK
+袱:LOIK 暇:ARYE 煎:TBNF 煉:FDWF 澈:EYBK 膏:YRBB 瘤:KHHW 蕃:THDW 釐:JKMWG 廬:IYPT 壤:GYRV 鑲:CYRV 丫:CL 爪:HLO 划:ILN 吼:RNDU 邱:OMNL 畜:YVIW 耘:QDMMI 彭:GTHHH
+渺:EBUH 筍:HPA 榔:DIIL 嘔:RSRR 滲:EIIH 魁:HIYJ 履:SHOE 賤:BCII 輻:JJMRW 徽:HOUFK 兇:UKHU 杖:DJK 沫:EDJ 芹:THML 茄:TKSR 框:DSMG 冕:ANAU 眺:BULMO 椰:DSJL 鉅:CSS
+摔:QYIJ 竭:YTAPV 億:OYTP 窯:JCTGF 醇:MWYRD 豫:NNNAO 擱:QANR 薛:THRJ 乍:HS 凹:SSU 洽:EOMR 哼:RYRN 峭:UFB 晝:LGAM 淇:ETMC 逍:YFB 嗯:RWKP 榕:DJCR 蒜:TMFF 隙:NLFHF
+緞:VFHJE 禦:HLMMF 瓊:MGNBE 竊:JCHDB 鑿:TEC 扔:QNHS 妃:VSU 杞:DSU 甸:PW 肖:FB 迦:YKSR 埔:GIJB 琉:MGYIU 鈕:CNG 詹:NCYMR 澆:EGGU 瘡:KOIR 篤:HSQF 磯:MRVII 濾:EYPP
+魏:HVHI 鯉:NFWG 攏:QYBP 攔:QANW 繽:VFJMC 躁:RMRRD 乞:ON 匈:PUK 圳:GLLL 坤:GLWL 祇:IFHVP 涕:ECNH 浦:EIJB 烘:FTC 梢:DFB 棧:DII 儉:OOMO 歎:TONO 熬:GKF 瞇:BUYFD
+穎:PDMBC 罹:WLPOG 翰:JJOSM 竄:JCHXV 謬:YRSMH 蠢:QKALI 黯:WFYTA 攪:QHBU 鑰:COMB 鸚:BVHAF 勿:PHH 伺:OSMR 匣:SWL 抉:QDK 怯:PGI 哮:RJKD 秧:HDLBK 淹:EKLU 淫:EBHG 啼:RYBB
+窘:JCSKR 瑚:MGJRB 雍:YVHG 嶄:UJJL 熙:SUF 蓉:TJCR 蒐:THI 樁:DQKX 瞎:BUJQR 璧:SJMGI 翹:GUSMM 龐:IYBP 攬:QSWU 厄:MSU 囚:WO 曳:LWP 坎:GNO 咕:RJR 拌:QFQ 悍:PAMJ
+娶:SEV 梧:DMMR 琦:MGKMR 詭:YRNMU 隕:NLRBC 嘖:RQMC 摟:QLWV 槐:DHI 熄:FHUP 稽:HDIUA 蔓:TAWE 趟:GOFBR 螃:LIYBS 嚥:RTLF 峇:UOMR 灼:FPI 岡:BTU 肫:BPU 砍:MRNO 耍:MBV
+郝:GCNL 屠:SJKA 棘:DBDB 搗:QHAU 肆:SILQ 蜀:WLPLI 鉤:CPR 撕:QTCL 朦:BTBO 蹦:RMUBB 蠻:VFLMI 妄:YVV 甫:IJB 咒:RRHN 枉:DMG 沼:ESHR 栩:DSMM 胰:BKN 荊:TMTN 茵:TWK
+啄:RMSO 啤:RHHJ 崙:UOMB 嵌:UTMO 椎:DOG 溉:EAIU 傭:OILB 嗓:REED 寢:JVME 摺:QSMA 滯:EKPB 瑣:MGFBC 粹:FDYOJ 蔽:TFBK 蝸:LIBBR 諮:YRIOR 餡:OINHX 嚀:RJPN 薑:TMWM 瀕:EYHC
+癢:KTOV 于:MD 云:MMI 刪:BTLN 皂:HAP 迄:YON 咐:RODI 拙:QUU 咯:RHER 徊:HOWR 秒:HDFH 剔:AHLN 崎:UKMR 喳:RDAM 喲:RVFI 媚:VAHU 嗜:RJPA 塌:GASM 嫂:VHXE 賈:MWBUC
+嘯:RLX 蔥:THWP 禧:IFGRR 謊:YRTYU 鵡:MMHAF 弓:N 丑:NG 吏:JLK 汲:ENHE 拂:QLLN 杰:DF 炙:BF 柵:DBT 倩:OQMB 奢:KJKA 徘:HOLMY 棍:DAPP 絮:VRVIF 韌:DQSHI 禽:OYUB
+稜:HDGCE 葵:TNOK 蛻:LICRU 寥:JSMH 屢:SLWV 廖:ISMH 漩:EYSO 駁:SFKK 幢:LBYTG 頹:HUMBC 齋:YXF 嚨:RYBP 瀾:EANW 鹹:YWIHR 囑:RSYI 纜:VFSWU 沮:EBM 姜:TGV 昧:AJD 枸:DPR
+炭:UMF 砌:MRPSH 苛:TMNR 倖:OGTJ 哨:RFB 哺:RIJB 眨:BUHIO 虔:YPYK 凰:HNHAG 紳:VFLWL 蛛:LIHJD 滄:EOIR 廓:IYDL 瘍:KAMH 綴:VFEEE 蜿:LIJNU 嘮:RFFS 嘿:RWGF 墮:NBG 撈:QFFS
+敷:ISOK 螂:LIIIL 糙:FDYHR 蟑:LIYTJ 檯:DGRG 瀆:EGWC 癒:KOMP 竅:JCHSK 艦:HYSIT 巍:UHVI 聾:YPSJ 籤:HOIM 侃:ORHU 侏:OHJD 怡:PIR 祀:IFRU 秉:HDL 哎:RTK 袁:GRHV 梗:DMLK
+蛀:LIYG 傅:OIBI 嗽:RDLO 孵:HHSLD 蜘:LIOKR 蹄:RMYBB 矯:OKHKB 繃:VFUBB 鴿:ORHAF 朧:BYBP 饒:OIGGU 襪:LTWI 纍:WWWF 飆:IKHNI 毋:WJ 汐:ENI 巫:MOO 杆:DMJ 咀:RBM 姍:VBT
+耽:SJLBU 胳:BHER 兜:HVHU 悵:PSMV 聆:SJOII 趾:RMYLM 揉:QNHD 萌:TAB 畸:WKMR 裔:YVBCR 摧:QUOG 裳:FBRYV 蔚:TSFI 醋:MWTA 諱:YRDMQ 駭:SFYVO 鵬:BBHF 勻:PIM 軒:JJMJ 惕:PAPH
+烽:FHEJ 焰:FNHX 舜:BBNQ 嗅:RHUK 瑕:MGRYE 墅:WNG 瞄:BUTW 嫻:VAND 幟:LBYIA 摹:TAKQ 樞:DSRR 鋸:CSJR 鮑:NFPRU 斃:FKMNP 蟋:LIHDP 鍛:CHJE 嬸:VJHW 曠:AITC 藻:TERD 蘊:TVFT
+囂:RRMCR 蜒:LINKM 屯:PU 歹:MNI 伶:OOII 妖:VHK 沐:ED 沃:EHK 肘:BDI 哄:RTC 苔:TIR 淮:EOG 眶:BUSMG 喀:RJHR 惰:PKMB 萍:TEMJ 詠:YRINE 塘:GILR 楣:DAHU 撇:QFBK
+    `.trim();
+
+    const CHAR_LIST = [];
+    const CJ_MAP = {};
+
+    RAW_CANGJIE_DATA.split(/\s+/).forEach((pair, idx) => {
+      const [ch, keys] = pair.split(':');
+      if (ch && keys && !CJ_MAP[ch]) {
+        const cleanKeys = keys.toUpperCase();
+        const radicals = cleanKeys.split('').map(k => RADICAL_MAP[k] || k).join('');
+        CHAR_LIST.push(ch);
+        CJ_MAP[ch] = { keys: cleanKeys, radicals, rank: idx + 1 };
+      }
+    });
+
+    // =========================================================================
+    // 2. 資料持久化、跨版本自動遷移與智慧權重演算法
+    // =========================================================================
+    const STORAGE_KEY = 'cangjie_1000_trainer_v1';
+    const CLOUD_CFG_KEY = 'cangjie_github_sync_cfg_v1';
+    const CLOUD_GIST_FILENAME = 'cangjie_trainer_progress.json';
+    const SCHEMA_VERSION = 2;
+
+    let linkedFileHandle = null;
+    let fileSyncTimer = null;
+
+    // GitHub 雲端同步狀態（獨立存放，避免金鑰混入打字紀錄備份）
+    let cloudConfig = loadCloudConfig();
+    let cloudSyncTimer = null;
+    let cloudSyncInFlight = false;
+    let cloudPushDirty = false;
+    let cloudState = 'idle'; // 'idle' | 'syncing' | 'synced' | 'error'
+
+    function loadCloudConfig() {
+      try {
+        const raw = localStorage.getItem(CLOUD_CFG_KEY);
+        if (!raw) return { token: '', gistId: '', username: '', lastSyncAt: 0 };
+        const parsed = JSON.parse(raw);
+        return {
+          token: parsed.token || '',
+          gistId: parsed.gistId || '',
+          username: parsed.username || '',
+          lastSyncAt: Number(parsed.lastSyncAt) || 0
+        };
+      } catch (e) {
+        return { token: '', gistId: '', username: '', lastSyncAt: 0 };
+      }
+    }
+
+    function saveCloudConfig() {
+      try {
+        localStorage.setItem(CLOUD_CFG_KEY, JSON.stringify(cloudConfig));
+      } catch (e) {
+        console.warn('雲端設定儲存失敗：', e);
+      }
+    }
+
+    function getDefaultStore() {
+      return {
+        schemaVersion: SCHEMA_VERSION,
+        updatedAt: Date.now(),
+        chars: {},    // char -> { count, errors, totalTime }
+        daily: {},    // 'YYYY-MM-DD' -> { chars, errors, timeSec, sessions }
+        sessions: [], // [{ date, timestamp, mode, durationSec, chars, errors, cpm, acc }]
+        pbCpm: 0,
+        settings: {
+          scope: '1000',
+          durationSec: 600,
+          dwellTime: 6
+        }
+      };
+    }
+
+    function migrateStore(rawObj) {
+      const base = getDefaultStore();
+      if (!rawObj || typeof rawObj !== 'object') return base;
+
+      const merged = Object.assign({}, base, rawObj);
+      merged.chars = (rawObj.chars && typeof rawObj.chars === 'object') ? rawObj.chars : {};
+      merged.daily = (rawObj.daily && typeof rawObj.daily === 'object') ? rawObj.daily : {};
+      merged.sessions = Array.isArray(rawObj.sessions) ? rawObj.sessions : [];
+      merged.pbCpm = Number(rawObj.pbCpm) || 0;
+      merged.settings = Object.assign({}, base.settings, rawObj.settings || {});
+      merged.schemaVersion = SCHEMA_VERSION;
+      return merged;
+    }
+
+    function loadStore() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return getDefaultStore();
+        return migrateStore(JSON.parse(raw));
+      } catch (e) {
+        return getDefaultStore();
+      }
+    }
+
+    let store = loadStore();
+
+    async function writeToLinkedFile() {
+      if (!linkedFileHandle) return;
+      try {
+        const writable = await linkedFileHandle.createWritable();
+        await writable.write(JSON.stringify(store, null, 2));
+        await writable.close();
+      } catch (e) {
+        console.warn('同步寫入本機進度檔失敗：', e);
+      }
+    }
+
+    function saveStore(immediateFileSync = false) {
+      store.updatedAt = Date.now();
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+      } catch (e) {
+        console.warn('localStorage 儲存失敗：', e);
+      }
+
+      if (linkedFileHandle) {
+        clearTimeout(fileSyncTimer);
+        if (immediateFileSync) {
+          writeToLinkedFile();
+        } else {
+          fileSyncTimer = setTimeout(() => writeToLinkedFile(), 1500);
+        }
+      }
+
+      // 觸發 GitHub 雲端自動存檔（打字中每 12 秒批次上傳，結算／匯入／重置則立即上傳）
+      scheduleCloudPush(immediateFileSync);
+    }
+
+    function getCharListByScope(scope) {
+      if (scope === '1000') return CHAR_LIST.slice(0, 1000);
+      if (scope === '2000') return CHAR_LIST.slice(1000, 3000);
+      return CHAR_LIST; // '3000'
+    }
+
+    function getTodayKey() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function formatTime(totalSec) {
+      const s = Math.max(0, Math.floor(totalSec));
+      const m = Math.floor(s / 60);
+      const rem = s % 60;
+      return `${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+    }
+
+    // 單局狀態管理
+    const session = {
+      scope: '1000',       // '1000' | '3000' | '2000'
+      mode: 'smart',       // 'smart' | 'boss'
+      durationSec: 600,    // 預設 10 分鐘
+      remainingSec: 600,
+      dwellTime: 6,        // 預設卡關停留時間 6 秒 (5 / 6 / 7)
+      started: false,
+      paused: false,
+      finished: false,
+      timerId: null,
+      stuckTimerId: null,
+      elapsedPracticeSec: 0,
+      completedCount: 0,
+      errorCount: 0,
+      queue: [],
+      currentIndex: 0,
+      charStartMs: null,
+      isComposing: false,
+      sessionCharLog: {}
+    };
+
+    function getCharStat(ch) {
+      const rec = store.chars[ch];
+      const dwell = session.dwellTime || 6;
+
+      if (!rec || (rec.count === 0 && rec.errors === 0)) {
+        return {
+          count: 0,
+          errors: 0,
+          totalTime: 0,
+          practiced: false,
+          avgTime: 0,
+          errRate: 0,
+          weight: 3.0,
+          level: 'unpracticed'
+        };
+      }
+
+      const count = rec.count || 0;
+      const errors = rec.errors || 0;
+      const totalTime = rec.totalTime || 0;
+      const practiced = count > 0;
+      const avgTime = practiced ? (totalTime / count) : dwell;
+      const totalAtt = count + errors;
+      const errRate = totalAtt > 0 ? (errors / totalAtt) : 0;
+
+      let level = 'green';
+      if (!practiced || avgTime >= dwell || errRate >= 0.2) {
+        level = 'red';
+      } else if (avgTime >= dwell * 0.45 || errRate >= 0.08) {
+        level = 'yellow';
+      }
+
+      let weight = 1.0;
+      if (avgTime >= dwell) {
+        weight += 4.5 + (avgTime - dwell) * 1.5;
+      } else {
+        weight += (avgTime / dwell) * 2.5;
+      }
+      weight += errRate * 12 + Math.min(errors, 10) * 0.5;
+      weight = Math.max(0.5, Math.min(30, weight));
+
+      return { count, errors, totalTime, practiced, avgTime, errRate, weight, level };
+    }
+
+    function pickNextChar(lastChar) {
+      const pool = getCharListByScope(session.scope);
+      if (!pool.length) return '的';
+
+      const pendingSet = new Set();
+      for (let i = session.currentIndex; i < session.queue.length; i++) {
+        pendingSet.add(session.queue[i].ch);
+      }
+
+      if (session.mode === 'boss') {
+        const practicedRanked = pool
+          .map(ch => ({ ch, st: getCharStat(ch) }))
+          .filter(x => x.st.practiced || x.st.errors > 0)
+          .sort((a, b) => b.st.weight - a.st.weight);
+
+        if (practicedRanked.length < 5) {
+          const nextNew = pool.find(ch => !pendingSet.has(ch) && ch !== lastChar);
+          return nextNew || pool[0];
+        }
+
+        const candidates = practicedRanked.slice(0, 40).map(x => x.ch);
+        let totalWeight = 0;
+        const weights = candidates.map(ch => {
+          const w = (ch === lastChar && candidates.length > 1) ? 0 : getCharStat(ch).weight;
+          totalWeight += w;
+          return w;
+        });
+        let r = Math.random() * totalWeight;
+        for (let i = 0; i < candidates.length; i++) {
+          r -= weights[i];
+          if (r <= 0) return candidates[i];
+        }
+        return candidates[candidates.length - 1];
+      }
+
+      const practicedChars = [];
+      let redCount = 0;
+      let nextHighFreqNewChar = null;
+
+      for (let i = 0; i < pool.length; i++) {
+        const ch = pool[i];
+        const st = getCharStat(ch);
+        if (st.practiced || st.errors > 0) {
+          practicedChars.push({ ch, st });
+          if (st.level === 'red') redCount++;
+        } else if (!nextHighFreqNewChar && !pendingSet.has(ch) && ch !== lastChar) {
+          nextHighFreqNewChar = ch;
+        }
+      }
+
+      if (practicedChars.length < 3 && nextHighFreqNewChar) {
+        return nextHighFreqNewChar;
+      }
+
+      if (nextHighFreqNewChar) {
+        const newCharProb = Math.max(0.25, 0.78 - redCount * 0.05);
+        if (Math.random() < newCharProb) {
+          return nextHighFreqNewChar;
+        }
+      }
+
+      if (practicedChars.length > 0) {
+        let totalWeight = 0;
+        const weights = practicedChars.map(item => {
+          const w = (item.ch === lastChar && practicedChars.length > 1) ? 0 : item.st.weight;
+          totalWeight += w;
+          return w;
+        });
+        if (totalWeight > 0) {
+          let r = Math.random() * totalWeight;
+          for (let i = 0; i < practicedChars.length; i++) {
+            r -= weights[i];
+            if (r <= 0) return practicedChars[i].ch;
+          }
+        }
+        return practicedChars[practicedChars.length - 1].ch;
+      }
+
+      return nextHighFreqNewChar || pool[0];
+    }
+
+    // =========================================================================
+    // 3. 手機／平板介面輔助控制（收合設定、專注模式、自動捲動對齊）
+    // =========================================================================
+    function updateMobileSettingsSummary() {
+      const scopeLabel = session.scope === '1000' ? '1000字' : session.scope === '3000' ? '3000字' : '進階2000字';
+      const modeLabel = session.mode === 'smart' ? '智慧權重' : '魔王特訓';
+      const durLabel = session.durationSec === 60 ? '1分' : `${Math.round(session.durationSec / 60)}分`;
+      const el = document.getElementById('mobile-settings-summary');
+      if (el) {
+        el.textContent = `${scopeLabel} · ${modeLabel} · ${durLabel} · ${session.dwellTime}秒`;
+      }
+    }
+
+    function toggleMobileSettings(forceClose = false) {
+      const body = document.getElementById('settings-body');
+      const btn = document.getElementById('btn-toggle-settings');
+      if (!body || !btn) return;
+      const isHidden = body.classList.contains('hidden');
+      if (forceClose || !isHidden) {
+        body.classList.add('hidden');
+        btn.textContent = '展開設定 ▾';
+      } else {
+        body.classList.remove('hidden');
+        btn.textContent = '收合設定 ▴';
+      }
+    }
+
+    function toggleFocusMode() {
+      const active = document.body.classList.toggle('focus-mode');
+      const btn = document.getElementById('btn-focus-mode');
+      if (btn) {
+        btn.textContent = active ? '✕ 退出專注' : '📱 專注';
+        btn.className = active
+          ? 'px-2.5 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 border border-indigo-600 text-white shadow-sm transition'
+          : 'px-2.5 py-1.5 rounded-lg text-xs font-bold bg-indigo-50 border border-indigo-200 text-indigo-700 active:bg-indigo-100 shadow-sm transition';
+      }
+      setTimeout(() => {
+        renderStream();
+        if (active) {
+          document.getElementById('typing-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }, 60);
+    }
+
+    function toggleHintQuick() {
+      const chk = document.getElementById('toggle-hint');
+      chk.checked = !chk.checked;
+      updateHintUI();
+    }
+
+    function clearTypingInput() {
+      inputEl.value = '';
+      session.isComposing = false;
+      imeBadge.classList.add('hidden');
+      document.getElementById('btn-clear-input').classList.add('hidden');
+      inputEl.focus();
+    }
+
+    // =========================================================================
+    // 4. 字流渲染、提示條更新、計時器與成績寫入
+    // =========================================================================
+    function initQueue() {
+      session.queue = [];
+      session.currentIndex = 0;
+      ensureQueueBuffer();
+      renderStream();
+      updateCurrentHint(false);
+    }
+
+    function ensureQueueBuffer() {
+      const needed = session.currentIndex + 30;
+      while (session.queue.length < needed) {
+        const lastCh = session.queue.length > 0 ? session.queue[session.queue.length - 1].ch : null;
+        session.queue.push({
+          ch: pickNextChar(lastCh),
+          status: 'pending',
+          hadError: false
+        });
+      }
+    }
+
+    function renderStream() {
+      const inner = document.getElementById('stream-inner');
+      inner.innerHTML = '';
+
+      const startIdx = Math.max(0, session.currentIndex - 24);
+      const endIdx = Math.min(session.queue.length, session.currentIndex + 50);
+
+      const frag = document.createDocumentFragment();
+      let activeEl = null;
+
+      for (let i = startIdx; i < endIdx; i++) {
+        const item = session.queue[i];
+        const span = document.createElement('span');
+        span.textContent = item.ch;
+
+        if (i === session.currentIndex) {
+          span.className = 'char-token active';
+          activeEl = span;
+        } else if (item.status === 'ok') {
+          span.className = item.hadError ? 'char-token done-err' : 'char-token done-ok';
+        } else if (item.status === 'err') {
+          span.className = 'char-token done-err';
+        } else {
+          span.className = 'char-token text-slate-700';
+        }
+        frag.appendChild(span);
+      }
+
+      inner.appendChild(frag);
+
+      if (activeEl) {
+        const offsetTop = activeEl.offsetTop;
+        const shiftY = Math.max(0, offsetTop - 3);
+        inner.style.transform = `translateY(-${shiftY}px)`;
+      } else {
+        inner.style.transform = 'translateY(0px)';
+      }
+    }
+
+    function updateCurrentHint(forceShow) {
+      const currentItem = session.queue[session.currentIndex];
+      if (!currentItem) return;
+
+      const ch = currentItem.ch;
+      const cj = CJ_MAP[ch] || { keys: '?', radicals: '未知', rank: '-' };
+      const st = getCharStat(ch);
+
+      document.getElementById('hint-char').textContent = ch;
+      document.getElementById('hint-radicals').textContent = cj.radicals;
+      document.getElementById('hint-keys').textContent = cj.keys.split('').join(' ');
+
+      const toggleChecked = document.getElementById('toggle-hint').checked;
+      const showHint = toggleChecked || forceShow;
+      document.getElementById('hint-code-box').classList.toggle('hidden', !showHint);
+      document.getElementById('hint-hidden-msg').classList.toggle('hidden', showHint);
+
+      const quickHintBtn = document.getElementById('btn-quick-hint');
+      if (quickHintBtn) {
+        quickHintBtn.textContent = toggleChecked ? '🙈 藏提示' : '👁️ 看提示';
+      }
+
+      const statsEl = document.getElementById('hint-char-stats');
+      if (!st.practiced && st.errors === 0) {
+        statsEl.textContent = `字頻 #${cj.rank} · 尚未練習過`;
+      } else {
+        const avgStr = st.practiced ? `${st.avgTime.toFixed(1)}秒` : '--';
+        statsEl.textContent = `字頻 #${cj.rank} · 練過 ${st.count} 次 · 平均 ${avgStr} · 錯 ${st.errors} 次 · 權重 ${st.weight.toFixed(1)}x`;
+      }
+    }
+
+    function updateHintUI() {
+      updateCurrentHint(false);
+    }
+
+    function startStuckTimer() {
+      clearTimeout(session.stuckTimerId);
+      if (session.finished || session.paused) return;
+      if (!document.getElementById('toggle-auto-hint').checked) return;
+
+      session.stuckTimerId = setTimeout(() => {
+        if (!session.finished && !session.paused) {
+          updateCurrentHint(true);
+        }
+      }, session.dwellTime * 1000);
+    }
+
+    function startSessionTimer() {
+      if (session.started || session.finished) return;
+      session.started = true;
+      session.charStartMs = Date.now();
+      startStuckTimer();
+
+      clearInterval(session.timerId);
+      session.timerId = setInterval(() => {
+        if (session.paused || session.finished) return;
+        session.remainingSec--;
+        session.elapsedPracticeSec++;
+        updateHUD();
+        if (session.remainingSec <= 0) {
+          finishSession(false);
+        }
+      }, 1000);
+    }
+
+    function updateHUD() {
+      const timeStr = formatTime(session.remainingSec);
+      const mins = session.elapsedPracticeSec / 60;
+      const cpm = mins > 0 ? Math.round(session.completedCount / mins) : 0;
+      const totalAtt = session.completedCount + session.errorCount;
+      const acc = totalAtt > 0 ? Math.round((session.completedCount / totalAtt) * 100) : 100;
+
+      document.getElementById('hud-timer').textContent = timeStr;
+      document.getElementById('hud-cpm').innerHTML = `${cpm} <span class="hidden sm:inline text-xs font-normal text-slate-400">字/分</span>`;
+      document.getElementById('hud-acc').textContent = `${acc}%`;
+      document.getElementById('hud-count').textContent = session.completedCount;
+
+      // 同步更新專注模式迷你 HUD
+      document.getElementById('mini-timer').textContent = timeStr;
+      document.getElementById('mini-cpm').textContent = cpm;
+      document.getElementById('mini-acc').textContent = `${acc}%`;
+      document.getElementById('mini-count').textContent = session.completedCount;
+    }
+
+    function recordCharResult(ch, elapsedSec, isError) {
+      const clampedSec = Math.max(0.1, Math.min(30, elapsedSec));
+
+      if (!store.chars[ch]) {
+        store.chars[ch] = { count: 0, errors: 0, totalTime: 0 };
+      }
+      if (!session.sessionCharLog[ch]) {
+        session.sessionCharLog[ch] = { count: 0, errors: 0, totalTime: 0 };
+      }
+
+      if (isError) {
+        store.chars[ch].errors += 1;
+        session.sessionCharLog[ch].errors += 1;
+      } else {
+        store.chars[ch].count += 1;
+        store.chars[ch].totalTime += clampedSec;
+        session.sessionCharLog[ch].count += 1;
+        session.sessionCharLog[ch].totalTime += clampedSec;
+      }
+
+      saveStore();
+    }
+
+    // =========================================================================
+    // 5. 原生倉頡 IME 輸入處理（相容電腦、iPad、iPhone、Android 虛擬與實體鍵盤）
+    // =========================================================================
+    const inputEl = document.getElementById('typing-input');
+    const imeBadge = document.getElementById('ime-status-badge');
+    const clearBtn = document.getElementById('btn-clear-input');
+
+    // 手機與平板點擊輸入框時：自動收合設定區並把打字區平滑捲到視窗上方，避免被虛擬鍵盤遮住
+    inputEl.addEventListener('focus', () => {
+      if (window.innerWidth < 768) {
+        toggleMobileSettings(true);
+        setTimeout(() => {
+          document.getElementById('typing-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 280);
+      }
+    });
+
+    inputEl.addEventListener('blur', () => {
+      session.isComposing = false;
+      imeBadge.classList.add('hidden');
+    });
+
+    inputEl.addEventListener('compositionstart', () => {
+      session.isComposing = true;
+      imeBadge.classList.remove('hidden');
+      if (!session.started && !session.finished) {
+        startSessionTimer();
+      }
+    });
+
+    inputEl.addEventListener('compositionend', () => {
+      session.isComposing = false;
+      imeBadge.classList.add('hidden');
+      setTimeout(() => evaluateInput(), 10);
+    });
+
+    inputEl.addEventListener('input', (e) => {
+      clearBtn.classList.toggle('hidden', inputEl.value.length === 0);
+
+      if (session.finished || session.paused) {
+        inputEl.value = '';
+        clearBtn.classList.add('hidden');
+        return;
+      }
+      if (!session.started && inputEl.value.length > 0) {
+        startSessionTimer();
+      }
+      if (!session.isComposing && !(e && e.isComposing)) {
+        evaluateInput();
+      }
+    });
+
+    function evaluateInput() {
+      if (session.finished || session.paused || session.isComposing) return;
+      const rawVal = inputEl.value;
+      // 過濾半形與全形空白
+      const val = rawVal.replace(/[\s\u3000]+/g, '');
+      if (!val) {
+        inputEl.value = '';
+        clearBtn.classList.add('hidden');
+        return;
+      }
+
+      // 若是純英數尚未組字（例如誤切英文輸入法），不判定為中文錯誤
+      if (/^[A-Za-z0-9]+$/.test(val)) {
+        return;
+      }
+
+      const currentItem = session.queue[session.currentIndex];
+      if (!currentItem) return;
+      const target = currentItem.ch;
+
+      const now = Date.now();
+      const elapsedSec = (now - (session.charStartMs || now)) / 1000;
+
+      if (val === target || val.endsWith(target)) {
+        currentItem.status = 'ok';
+        session.completedCount++;
+        recordCharResult(target, elapsedSec, false);
+
+        inputEl.value = '';
+        clearBtn.classList.add('hidden');
+        session.currentIndex++;
+        session.charStartMs = Date.now();
+        ensureQueueBuffer();
+        renderStream();
+        updateCurrentHint(false);
+        startStuckTimer();
+        updateHUD();
+      } else {
+        currentItem.hadError = true;
+        session.errorCount++;
+        recordCharResult(target, elapsedSec, true);
+
+        inputEl.value = '';
+        clearBtn.classList.add('hidden');
+        inputEl.classList.remove('animate-shake', 'border-red-500');
+        void inputEl.offsetWidth;
+        inputEl.classList.add('animate-shake', 'border-red-500');
+        setTimeout(() => inputEl.classList.remove('border-red-500'), 350);
+
+        if (document.getElementById('toggle-auto-hint').checked) {
+          updateCurrentHint(true);
+        }
+        updateHUD();
+      }
+    }
+
+    function skipCurrentChar() {
+      if (session.finished || session.paused) return;
+      if (!session.started) startSessionTimer();
+
+      const currentItem = session.queue[session.currentIndex];
+      if (!currentItem) return;
+
+      currentItem.status = 'err';
+      currentItem.hadError = true;
+      session.errorCount++;
+      recordCharResult(currentItem.ch, session.dwellTime, true);
+
+      inputEl.value = '';
+      clearBtn.classList.add('hidden');
+      session.currentIndex++;
+      session.charStartMs = Date.now();
+      ensureQueueBuffer();
+      renderStream();
+      updateCurrentHint(false);
+      startStuckTimer();
+      updateHUD();
+      inputEl.focus();
+    }
+
+    // 視窗尺寸或平板旋轉時重新對齊字流
+    window.addEventListener('resize', () => {
+      renderStream();
+    });
+
+    // 全域鍵盤快捷鍵：F2 / Alt+H 切換拆碼提示，Esc 略過當前字
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'F2' || (e.altKey && e.key.toLowerCase() === 'h')) {
+        e.preventDefault();
+        toggleHintQuick();
+        const isChecked = document.getElementById('toggle-hint').checked;
+        showToast(isChecked ? '💡 已開啟倉頡拆碼提示' : '🙈 已隱藏倉頡拆碼提示', 'blue');
+      } else if (e.key === 'Escape') {
+        const practiceVisible = !document.getElementById('tab-practice').classList.contains('hidden');
+        if (practiceVisible && !session.paused && !session.finished) {
+          e.preventDefault();
+          skipCurrentChar();
+        }
+      }
+    });
+
+    // =========================================================================
+    // 6. 控制按鈕：字庫範圍、停留時間、時間、模式、暫停、重來、結算
+    // =========================================================================
+    function setScope(scope, silent = false) {
+      session.scope = scope;
+      store.settings.scope = scope;
+      saveStore();
+      document.querySelectorAll('.scope-btn').forEach(btn => {
+        if (btn.dataset.scope === scope) {
+          btn.className = 'scope-btn px-3 py-2 sm:py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white shadow-sm transition';
+        } else {
+          btn.className = 'scope-btn px-3 py-2 sm:py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition';
+        }
+      });
+      updateMobileSettingsSummary();
+      if (!silent) {
+        const label = scope === '1000' ? '基礎 1000 字 (1-1000)' : scope === '3000' ? '完整 3000 字 (1-3000)' : '進階 2000 字 (1001-3000)';
+        showToast(`已切換字庫範圍：${label}`, 'blue');
+        resetSession();
+      }
+    }
+
+    function setDwellTime(sec, silent = false) {
+      session.dwellTime = sec;
+      store.settings.dwellTime = sec;
+      saveStore();
+      document.querySelectorAll('.dwell-btn').forEach(btn => {
+        if (Number(btn.dataset.dwell) === sec) {
+          btn.className = 'dwell-btn px-3 py-2 sm:py-1.5 rounded-lg text-xs font-bold bg-amber-500 text-white shadow-sm transition';
+        } else {
+          btn.className = 'dwell-btn px-3 py-2 sm:py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition';
+        }
+      });
+      document.getElementById('auto-hint-sec-label').textContent = `(>${sec}秒/打錯)`;
+      updateMobileSettingsSummary();
+      if (!silent) {
+        showToast(`卡關停留時間已設為 ${sec} 秒（超過 ${sec} 秒將拉高權重並自動提示）`);
+        if (session.started && !session.paused && !session.finished) {
+          startStuckTimer();
+        }
+      }
+    }
+
+    function setDuration(sec, silent = false) {
+      session.durationSec = sec;
+      store.settings.durationSec = sec;
+      saveStore();
+      document.querySelectorAll('.dur-btn').forEach(btn => {
+        if (Number(btn.dataset.sec) === sec) {
+          btn.className = 'dur-btn px-3 py-2 sm:py-1.5 rounded-lg text-xs font-bold bg-blue-600 text-white shadow-sm transition';
+        } else {
+          btn.className = 'dur-btn px-3 py-2 sm:py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition';
+        }
+      });
+      updateMobileSettingsSummary();
+      if (!silent) {
+        resetSession();
+      }
+    }
+
+    function setMode(mode) {
+      if (mode === 'boss') {
+        const practicedCount = Object.keys(store.chars).length;
+        if (practicedCount < 5) {
+          showToast('目前練習紀錄還太少，先用「智慧權重」熱身幾個字吧！', 'amber');
+        }
+      }
+      session.mode = mode;
+      const btnSmart = document.getElementById('mode-btn-smart');
+      const btnBoss = document.getElementById('mode-btn-boss');
+      if (mode === 'smart') {
+        btnSmart.className = 'px-3 py-2 sm:py-1.5 rounded-lg text-xs font-bold bg-white text-blue-600 shadow-sm transition';
+        btnBoss.className = 'px-3 py-2 sm:py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition';
+      } else {
+        btnBoss.className = 'px-3 py-2 sm:py-1.5 rounded-lg text-xs font-bold bg-rose-600 text-white shadow-sm transition';
+        btnSmart.className = 'px-3 py-2 sm:py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition';
+      }
+      updateMobileSettingsSummary();
+      resetSession();
+    }
+
+    function togglePause() {
+      if (!session.started || session.finished) return;
+      session.paused = !session.paused;
+      const overlay = document.getElementById('pause-overlay');
+      const btn = document.getElementById('btn-pause');
+      if (session.paused) {
+        overlay.classList.remove('hidden');
+        btn.textContent = '▶️ 繼續';
+        clearTimeout(session.stuckTimerId);
+      } else {
+        overlay.classList.add('hidden');
+        btn.textContent = '⏸️ 暫停';
+        session.charStartMs = Date.now();
+        startStuckTimer();
+        inputEl.focus();
+      }
+    }
+
+    function resetSession(autoFocus = true) {
+      clearInterval(session.timerId);
+      clearTimeout(session.stuckTimerId);
+      session.remainingSec = session.durationSec;
+      session.started = false;
+      session.paused = false;
+      session.finished = false;
+      session.elapsedPracticeSec = 0;
+      session.completedCount = 0;
+      session.errorCount = 0;
+      session.sessionCharLog = {};
+
+      document.getElementById('pause-overlay').classList.add('hidden');
+      document.getElementById('btn-pause').textContent = '⏸️ 暫停';
+      inputEl.value = '';
+      clearBtn.classList.add('hidden');
+
+      initQueue();
+      updateHUD();
+      // 桌機才自動搶焦點，避免手機開啟或切換設定時自動彈出鍵盤
+      if (autoFocus && window.innerWidth >= 1024) {
+        inputEl.focus();
+      }
+    }
+
+    function finishSession(isManual) {
+      if (session.finished) return;
+      if (isManual && session.completedCount === 0 && session.elapsedPracticeSec < 3) {
+        showToast('你還沒開始打字喔！先打幾個字再結算吧。', 'amber');
+        return;
+      }
+
+      clearInterval(session.timerId);
+      clearTimeout(session.stuckTimerId);
+      session.finished = true;
+      inputEl.blur();
+
+      const actualSec = Math.max(session.elapsedPracticeSec, 1);
+      const cpm = Math.round(session.completedCount / (actualSec / 60));
+      const totalAttempts = session.completedCount + session.errorCount;
+      const acc = totalAttempts > 0 ? Math.round((session.completedCount / totalAttempts) * 100) : 100;
+
+      let isNewPB = false;
+      if (session.completedCount >= 10 && cpm > store.pbCpm) {
+        store.pbCpm = cpm;
+        isNewPB = true;
+      }
+
+      const today = getTodayKey();
+      if (!store.daily[today]) {
+        store.daily[today] = { chars: 0, errors: 0, timeSec: 0, sessions: 0 };
+      }
+      store.daily[today].chars += session.completedCount;
+      store.daily[today].errors += session.errorCount;
+      store.daily[today].timeSec += actualSec;
+      store.daily[today].sessions += 1;
+
+      store.sessions.unshift({
+        date: today,
+        timestamp: Date.now(),
+        mode: session.mode,
+        durationSec: actualSec,
+        chars: session.completedCount,
+        errors: session.errorCount,
+        cpm,
+        acc
+      });
+      if (store.sessions.length > 200) store.sessions.length = 200;
+      saveStore(true);
+
+      document.getElementById('modal-pb-badge').classList.toggle('hidden', !isNewPB);
+      document.getElementById('sum-cpm').textContent = cpm;
+      document.getElementById('sum-acc').textContent = `${acc}%`;
+      document.getElementById('sum-chars').textContent = session.completedCount;
+      document.getElementById('sum-dur').textContent = formatTime(actualSec);
+
+      const hardChars = Object.entries(session.sessionCharLog)
+        .map(([ch, d]) => {
+          const avg = d.count > 0 ? d.totalTime / d.count : 8;
+          const score = avg + d.errors * 3;
+          return { ch, avg, errors: d.errors, score };
+        })
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 5);
+
+      const hardContainer = document.getElementById('sum-hard-chars');
+      if (hardChars.length === 0) {
+        hardContainer.innerHTML = '<p class="text-xs text-slate-500">本局尚無卡關字紀錄。</p>';
+      } else {
+        hardContainer.innerHTML = hardChars.map(item => {
+          const cj = CJ_MAP[item.ch] || { keys: '?', radicals: '?' };
+          return `
+            <div class="flex items-center justify-between bg-white px-3 py-2 rounded-xl border border-rose-100">
+              <div class="flex items-center gap-2.5 sm:gap-3">
+                <span class="text-xl font-black text-slate-800">${item.ch}</span>
+                <span class="text-sm font-bold text-indigo-700">${cj.radicals}</span>
+                <span class="text-xs font-mono bg-slate-100 px-2 py-0.5 rounded text-slate-600">${cj.keys}</span>
+              </div>
+              <div class="text-xs text-slate-500">
+                平均 <b class="text-rose-600">${item.avg.toFixed(1)}秒</b> · 錯 <b>${item.errors}</b> 次
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      document.getElementById('summary-modal').classList.remove('hidden');
+    }
+
+    function closeSummaryModal() {
+      document.getElementById('summary-modal').classList.add('hidden');
+    }
+
+    // =========================================================================
+    // 7. 分頁切換控制
+    // =========================================================================
+    function switchTab(tabName) {
+      if (tabName !== 'practice' && document.body.classList.contains('focus-mode')) {
+        toggleFocusMode();
+      }
+
+      ['practice', 'dashboard', 'analysis'].forEach(name => {
+        const sec = document.getElementById(`tab-${name}`);
+        const btn = document.getElementById(`tab-btn-${name}`);
+        if (name === tabName) {
+          sec.classList.remove('hidden');
+          btn.className = 'tab-btn px-2 sm:px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all bg-white text-blue-600 shadow-sm text-center';
+        } else {
+          sec.classList.add('hidden');
+          btn.className = 'tab-btn px-2 sm:px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all text-slate-600 hover:text-slate-900 text-center';
+        }
+      });
+
+      if (tabName === 'dashboard') {
+        renderDashboardTab();
+      } else if (tabName === 'analysis') {
+        renderAnalysisTab();
+      } else if (tabName === 'practice') {
+        setTimeout(() => {
+          renderStream();
+          if (window.innerWidth >= 1024) inputEl.focus();
+        }, 50);
+      }
+    }
+
+    // =========================================================================
+    // 8. 分頁 2：每日進步儀表板 (KPI + 連續打卡 + Chart.js 折線圖)
+    // =========================================================================
+    let progressChart = null;
+
+    function calculateStreak() {
+      const dates = Object.keys(store.daily)
+        .filter(d => store.daily[d].chars > 0)
+        .sort()
+        .reverse();
+      if (dates.length === 0) return 0;
+
+      const today = getTodayKey();
+      const yesterdayDate = new Date();
+      yesterdayDate.setDate(yesterdayDate.getDate() - 1);
+      const yesterday = `${yesterdayDate.getFullYear()}-${String(yesterdayDate.getMonth() + 1).padStart(2, '0')}-${String(yesterdayDate.getDate()).padStart(2, '0')}`;
+
+      if (dates[0] !== today && dates[0] !== yesterday) return 0;
+
+      let streak = 1;
+      let cursor = new Date(dates[0] + 'T00:00:00');
+      for (let i = 1; i < dates.length; i++) {
+        cursor.setDate(cursor.getDate() - 1);
+        const expected = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, '0')}-${String(cursor.getDate()).padStart(2, '0')}`;
+        if (dates[i] === expected) {
+          streak++;
+        } else {
+          break;
+        }
+      }
+      return streak;
+    }
+
+    function renderDashboardTab() {
+      const today = getTodayKey();
+      const td = store.daily[today] || { chars: 0, errors: 0, timeSec: 0, sessions: 0 };
+
+      const todayCpm = td.timeSec > 0 ? Math.round(td.chars / (td.timeSec / 60)) : 0;
+      const totalAtt = td.chars + td.errors;
+      const todayAcc = totalAtt > 0 ? Math.round((td.chars / totalAtt) * 100) : null;
+
+      document.getElementById('kpi-today-chars').textContent = td.chars.toLocaleString();
+      document.getElementById('kpi-today-cpm').innerHTML = `${todayCpm} <span class="text-xs sm:text-sm font-normal">字/分</span>`;
+      document.getElementById('kpi-today-acc').textContent = todayAcc !== null ? `${todayAcc}%` : '--%';
+      document.getElementById('kpi-today-time').innerHTML = `${Math.round(td.timeSec / 60)} <span class="text-xs sm:text-sm font-normal">分</span>`;
+      document.getElementById('kpi-pb-cpm').textContent = store.pbCpm || 0;
+      document.getElementById('kpi-streak').innerHTML = `${calculateStreak()} <span class="text-base font-bold">天</span>`;
+
+      const yDate = new Date();
+      yDate.setDate(yDate.getDate() - 1);
+      const yKey = `${yDate.getFullYear()}-${String(yDate.getMonth() + 1).padStart(2, '0')}-${String(yDate.getDate()).padStart(2, '0')}`;
+      const yd = store.daily[yKey];
+      const deltaEl = document.getElementById('kpi-cpm-delta');
+      if (yd && yd.timeSec > 0 && td.timeSec > 0) {
+        const yCpm = Math.round(yd.chars / (yd.timeSec / 60));
+        const diff = todayCpm - yCpm;
+        if (diff > 0) {
+          deltaEl.className = 'text-[11px] sm:text-xs font-bold text-emerald-600 mt-1';
+          deltaEl.textContent = `▲ 比昨天快了 ${diff} 字/分`;
+        } else if (diff < 0) {
+          deltaEl.className = 'text-[11px] sm:text-xs font-bold text-rose-500 mt-1';
+          deltaEl.textContent = `▼ 比昨天慢 ${Math.abs(diff)} 字/分`;
+        } else {
+          deltaEl.className = 'text-[11px] sm:text-xs font-bold text-slate-500 mt-1';
+          deltaEl.textContent = '＝ 與昨天持平';
+        }
+      } else {
+        deltaEl.className = 'text-[11px] sm:text-xs font-bold text-slate-400 mt-1';
+        deltaEl.textContent = '尚無昨日對比';
+      }
+
+      const sortedDates = Object.keys(store.daily).sort().slice(-14);
+      const labels = sortedDates.map(d => d.slice(5));
+      const cpmSeries = sortedDates.map(d => {
+        const x = store.daily[d];
+        return x.timeSec > 0 ? Math.round(x.chars / (x.timeSec / 60)) : 0;
+      });
+      const accSeries = sortedDates.map(d => {
+        const x = store.daily[d];
+        const att = x.chars + x.errors;
+        return att > 0 ? Math.round((x.chars / att) * 100) : 100;
+      });
+
+      const ctx = document.getElementById('daily-progress-chart').getContext('2d');
+      if (progressChart) progressChart.destroy();
+      progressChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: labels.length ? labels : ['尚無資料'],
+          datasets: [
+            {
+              label: '平均速度 (字/分)',
+              data: cpmSeries.length ? cpmSeries : [0],
+              borderColor: '#2563eb',
+              backgroundColor: 'rgba(37, 99, 235, 0.12)',
+              fill: true,
+              tension: 0.35,
+              yAxisID: 'y'
+            },
+            {
+              label: '正確率 (%)',
+              data: accSeries.length ? accSeries : [100],
+              borderColor: '#10b981',
+              backgroundColor: 'transparent',
+              borderDash: [5, 5],
+              tension: 0.35,
+              yAxisID: 'y1'
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          scales: {
+            y: { type: 'linear', position: 'left', beginAtZero: true, title: { display: true, text: '字/分 (CPM)' } },
+            y1: { type: 'linear', position: 'right', min: 0, max: 100, grid: { drawOnChartArea: false }, title: { display: true, text: '正確率 (%)' } }
+          }
+        }
+      });
+
+      const tbody = document.getElementById('recent-sessions-tbody');
+      if (store.sessions.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" class="py-8 text-center text-slate-400">尚無練習紀錄，完成一局後就會顯示在這裡！</td></tr>';
+      } else {
+        tbody.innerHTML = store.sessions.slice(0, 20).map(s => {
+          const dt = new Date(s.timestamp);
+          const timeStr = `${s.date} ${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`;
+          const modeBadge = s.mode === 'boss'
+            ? '<span class="px-2 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-700">🔥 魔王字特訓</span>'
+            : '<span class="px-2 py-0.5 rounded-full text-xs font-bold bg-blue-100 text-blue-700">🧠 智慧權重</span>';
+          return `
+            <tr class="hover:bg-slate-50">
+              <td class="py-2.5 px-3 sm:px-4 text-slate-600 font-mono text-xs">${timeStr}</td>
+              <td class="py-2.5 px-3 sm:px-4">${modeBadge}</td>
+              <td class="py-2.5 px-3 sm:px-4 font-mono text-slate-600">${formatTime(s.durationSec)}</td>
+              <td class="py-2.5 px-3 sm:px-4 font-black text-blue-600">${s.cpm}</td>
+              <td class="py-2.5 px-3 sm:px-4 font-bold text-emerald-600">${s.acc}%</td>
+              <td class="py-2.5 px-3 sm:px-4 font-bold text-slate-700">${s.chars} 字</td>
+            </tr>
+          `;
+        }).join('');
+      }
+    }
+
+    // =========================================================================
+    // 9. 分頁 3：弱點＆字頻分析 (魔王榜 + 3000 字分區熟練度地圖)
+    // =========================================================================
+    let currentHeatmapFilter = 'all';
+    let currentHeatmapChunk = 0;
+    let selectedHeatmapCell = null;
+
+    function renderAnalysisTab() {
+      const scope = document.getElementById('analysis-scope-select').value;
+      const sortBy = document.getElementById('boss-sort-select').value;
+      const targetList = getCharListByScope(scope);
+      const allStats = targetList.map(ch => ({ ch, ...getCharStat(ch) }));
+
+      const practiced = allStats.filter(x => x.practiced || x.errors > 0);
+      practiced.sort((a, b) => {
+        if (sortBy === 'time') return b.avgTime - a.avgTime;
+        if (sortBy === 'errRate') return b.errRate - a.errRate || b.errors - a.errors;
+        if (sortBy === 'freq') return b.count - a.count;
+        return b.weight - a.weight;
+      });
+
+      const tbody = document.getElementById('boss-table-tbody');
+      if (practiced.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" class="py-8 text-center text-slate-400">此範圍內尚未有練習紀錄，快去「開始練習」打幾個字吧！</td></tr>';
+      } else {
+        tbody.innerHTML = practiced.slice(0, 20).map((item, idx) => {
+          const cj = CJ_MAP[item.ch] || { keys: '?', radicals: '?' };
+          const errPct = Math.round(item.errRate * 100);
+          return `
+            <tr class="hover:bg-slate-50">
+              <td class="py-2.5 px-3 font-black text-slate-400">#${idx + 1}</td>
+              <td class="py-2.5 px-3 text-xl font-black text-slate-800">${item.ch}</td>
+              <td class="py-2.5 px-3">
+                <span class="font-bold text-indigo-700 mr-1.5">${cj.radicals}</span>
+                <span class="text-xs font-mono bg-slate-100 px-1.5 py-0.5 rounded text-slate-600">${cj.keys}</span>
+              </td>
+              <td class="py-2.5 px-3 font-bold text-slate-700">${item.count} 次</td>
+              <td class="py-2.5 px-3 font-bold ${item.avgTime >= session.dwellTime ? 'text-rose-600' : 'text-slate-700'}">${item.practiced ? item.avgTime.toFixed(2) + ' 秒' : '--'}</td>
+              <td class="py-2.5 px-3 text-xs">
+                <span class="font-bold ${item.errors > 0 ? 'text-rose-600' : 'text-slate-500'}">${item.errors} 次</span>
+                <span class="text-slate-400">(${errPct}%)</span>
+              </td>
+              <td class="py-2.5 px-3">
+                <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">${item.weight.toFixed(1)}x</span>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      renderHeatmap();
+    }
+
+    function setHeatmapChunk(chunkIdx) {
+      currentHeatmapChunk = chunkIdx;
+      document.querySelectorAll('.hm-chunk-btn').forEach(btn => {
+        if (Number(btn.dataset.chunk) === chunkIdx) {
+          btn.className = 'hm-chunk-btn flex-1 sm:flex-none px-3 py-2 sm:py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white shadow-sm transition';
+        } else {
+          btn.className = 'hm-chunk-btn flex-1 sm:flex-none px-3 py-2 sm:py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition';
+        }
+      });
+      renderHeatmap();
+    }
+
+    function setHeatmapFilter(f) {
+      currentHeatmapFilter = f;
+      document.querySelectorAll('.hm-filter-btn').forEach(btn => {
+        if (btn.dataset.filter === f) {
+          btn.className = 'hm-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-600 text-white transition';
+        } else {
+          btn.className = 'hm-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-600 hover:bg-slate-100 transition';
+        }
+      });
+      renderHeatmap();
+    }
+
+    function renderHeatmap() {
+      const search = document.getElementById('heatmap-search').value.trim().toUpperCase();
+      const grid = document.getElementById('heatmap-grid');
+      grid.innerHTML = '';
+      selectedHeatmapCell = null;
+
+      const startIdx = currentHeatmapChunk * 1000;
+      const listToRender = search ? CHAR_LIST : CHAR_LIST.slice(startIdx, startIdx + 1000);
+
+      let cntUn = 0, cntRed = 0, cntYel = 0, cntGrn = 0;
+      const frag = document.createDocumentFragment();
+
+      listToRender.forEach(ch => {
+        const st = getCharStat(ch);
+        if (st.level === 'unpracticed') cntUn++;
+        else if (st.level === 'red') cntRed++;
+        else if (st.level === 'yellow') cntYel++;
+        else cntGrn++;
+
+        if (currentHeatmapFilter !== 'all' && st.level !== currentHeatmapFilter) return;
+
+        const cj = CJ_MAP[ch] || { keys: '', radicals: '' };
+        if (search && !ch.includes(search) && !cj.keys.includes(search) && !cj.radicals.includes(search)) {
+          return;
+        }
+
+        const cell = document.createElement('div');
+        cell.textContent = ch;
+        cell.className = 'heat-cell ';
+        if (st.level === 'unpracticed') cell.className += 'bg-slate-100 text-slate-500';
+        else if (st.level === 'red') cell.className += 'bg-red-500 text-white';
+        else if (st.level === 'yellow') cell.className += 'bg-amber-400 text-slate-900';
+        else cell.className += 'bg-emerald-500 text-white';
+
+        cell.addEventListener('mouseenter', () => inspectChar(ch, cell));
+        cell.addEventListener('click', () => inspectChar(ch, cell));
+        frag.appendChild(cell);
+      });
+
+      grid.appendChild(frag);
+      document.getElementById('cnt-unpracticed').textContent = cntUn;
+      document.getElementById('cnt-red').textContent = cntRed;
+      document.getElementById('cnt-yellow').textContent = cntYel;
+      document.getElementById('cnt-green').textContent = cntGrn;
+    }
+
+    function inspectChar(ch, cellEl) {
+      if (cellEl) {
+        if (selectedHeatmapCell) selectedHeatmapCell.classList.remove('selected');
+        cellEl.classList.add('selected');
+        selectedHeatmapCell = cellEl;
+      }
+
+      const cj = CJ_MAP[ch] || { keys: '?', radicals: '未知', rank: '-' };
+      const st = getCharStat(ch);
+      document.getElementById('insp-char').textContent = ch;
+      document.getElementById('insp-radicals').textContent = cj.radicals;
+      document.getElementById('insp-keys').textContent = cj.keys;
+
+      const statusEl = document.getElementById('insp-status');
+      if (st.level === 'unpracticed') {
+        statusEl.className = 'text-xs font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-600';
+        statusEl.textContent = `⬜ 尚未練習 (字頻 #${cj.rank})`;
+      } else if (st.level === 'red') {
+        statusEl.className = 'text-xs font-bold px-2 py-0.5 rounded-full bg-red-100 text-red-700';
+        statusEl.textContent = `🟥 卡關慢字 (字頻 #${cj.rank})`;
+      } else if (st.level === 'yellow') {
+        statusEl.className = 'text-xs font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700';
+        statusEl.textContent = `🟨 普通熟練 (字頻 #${cj.rank})`;
+      } else {
+        statusEl.className = 'text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700';
+        statusEl.textContent = `🟩 神速熟練 (字頻 #${cj.rank})`;
+      }
+
+      const avgStr = st.practiced ? st.avgTime.toFixed(2) : '--';
+      const errPct = Math.round(st.errRate * 100);
+      document.getElementById('insp-metrics').textContent =
+        `練習次數：${st.count} 次 · 平均耗時：${avgStr} 秒 · 錯誤次數：${st.errors} 次 (${errPct}%) · 推播權重：${st.weight.toFixed(1)}x`;
+    }
+
+    function startBossTrainingFromAnalysis() {
+      const scope = document.getElementById('analysis-scope-select').value;
+      switchTab('practice');
+      setScope(scope);
+      setMode('boss');
+      showToast('已切換至「🔥 魔王字特訓」模式，集中火力攻克弱點字！', 'blue');
+    }
+
+    // =========================================================================
+    // 10. 跨版本共用進度檔、匯出 / 匯入 JSON 備份與重置功能
+    // =========================================================================
+    function openSyncModal() {
+      document.getElementById('sync-modal').classList.remove('hidden');
+    }
+
+    function closeSyncModal() {
+      document.getElementById('sync-modal').classList.add('hidden');
+    }
+
+    function updateLinkedFileUI() {
+      const btn = document.getElementById('btn-link-file');
+      const statusText = document.getElementById('sync-status-text');
+      if (linkedFileHandle && btn) {
+        btn.innerHTML = `✅ 已綁定：${linkedFileHandle.name}`;
+        btn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition flex items-center gap-1';
+        statusText.textContent = `已連結「${linkedFileHandle.name}」（打字進度將自動同步寫入此檔）`;
+        statusText.className = 'font-bold text-emerald-700';
+      }
+    }
+
+    async function openExistingSharedFile() {
+      if (!window.showOpenFilePicker) {
+        showToast('此裝置不支援直接綁定本機檔，請改用「📂 匯入還原」按鈕。', 'amber');
+        return;
+      }
+      try {
+        const [handle] = await window.showOpenFilePicker({
+          types: [{ description: '倉頡共用進度檔 (JSON)', accept: { 'application/json': ['.json'] } }]
+        });
+        const file = await handle.getFile();
+        const text = await file.text();
+        const parsed = JSON.parse(text);
+        if (!parsed || typeof parsed !== 'object' || !parsed.chars) {
+          throw new Error('格式不符');
+        }
+        linkedFileHandle = handle;
+        store = migrateStore(parsed);
+        applySavedSettings();
+        saveStore(true);
+        updateLinkedFileUI();
+        closeSyncModal();
+        resetSession();
+        showToast(`✅ 已成功載入並綁定共用進度檔「${handle.name}」！`);
+      } catch (err) {
+        if (err.name !== 'AbortError') {
+          showToast('❌ 無法開啟進度檔（請確認檔案格式正確）。', 'red');
+        }
+      }
+    }
+
+    async function createNewSharedFile() {
+      if (!window.showSaveFilePicker) {
+        showToast('此裝置不支援直接建立本機檔，請改用「💾 匯出備份」按鈕。', 'amber');
+        return;
+      }
+      try {
+        const handle = await window.showSaveFilePicker({
+          suggestedName: 'cangjie_progress_shared.json',
+          types: [{ description: '倉頡共用進度檔 (JSON)', accept: { 'application/json': ['.json'] } }]
+        });
+        linkedFileHandle = handle;
+        await writeToLinkedFile();
+        updateLinkedFileUI();
+        closeSyncModal();
+        showToast(`✅ 已建立並綁定共用進度檔「${handle.name}」，之後打字都會自動存檔！`);
+      } catch (err) {
+        if (err.name !== 'AbortError') {
+          showToast('❌ 無法建立進度檔（請在桌面版 Chrome / Edge 使用）。', 'red');
+        }
+      }
+    }
+
+    function exportData() {
+      try {
+        const blob = new Blob([JSON.stringify(store, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `cangjie_progress_shared_${getTodayKey()}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('✅ 已成功匯出共用進度檔 (JSON)！');
+      } catch (e) {
+        showToast('匯出失敗，請再試一次。', 'red');
+      }
+    }
+
+    function importData(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (!parsed || typeof parsed !== 'object' || !parsed.chars) {
+            throw new Error('格式不符');
+          }
+          store = migrateStore(parsed);
+          applySavedSettings();
+          saveStore(true);
+          resetSession();
+          showToast('✅ 共用進度檔已成功還原並自動升級至最新版本！');
+        } catch (err) {
+          showToast('❌ 匯入失敗：請確認選擇的是正確的 JSON 進度檔。', 'red');
+        }
+        event.target.value = '';
+      };
+      reader.readAsText(file);
+    }
+
+    function applySavedSettings() {
+      if (!store.settings) return;
+      if (store.settings.scope) setScope(store.settings.scope, true);
+      if (store.settings.dwellTime) setDwellTime(store.settings.dwellTime, true);
+      if (store.settings.durationSec) setDuration(store.settings.durationSec, true);
+    }
+
+    function openResetModal() {
+      document.getElementById('reset-modal').classList.remove('hidden');
+    }
+    function closeResetModal() {
+      document.getElementById('reset-modal').classList.add('hidden');
+    }
+    function confirmResetData() {
+      store = getDefaultStore();
+      saveStore(true);
+      closeResetModal();
+      resetSession();
+      showToast('🗑️ 所有練習紀錄已重置。');
+    }
+
+    function showToast(msg, type = 'emerald') {
+      const container = document.getElementById('toast-container');
+      const div = document.createElement('div');
+      const bg = type === 'red' ? 'bg-rose-600' : type === 'amber' ? 'bg-amber-600' : type === 'blue' ? 'bg-blue-600' : 'bg-slate-800';
+      div.className = `${bg} text-white text-xs font-bold px-4 py-3 rounded-xl shadow-lg transition-opacity duration-300`;
+      div.textContent = msg;
+      container.appendChild(div);
+      setTimeout(() => {
+        div.style.opacity = '0';
+        setTimeout(() => div.remove(), 300);
+      }, 2800);
+    }
+
+    // =========================================================================
+    // 10.5 GitHub Gist 雲端自動存檔與跨裝置同步
+    // =========================================================================
+    function formatSyncClock(ts) {
+      if (!ts) return '尚未同步';
+      const d = new Date(ts);
+      return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}`;
+    }
+
+    function updateCloudUI(statusOverride) {
+      if (statusOverride) cloudState = statusOverride;
+
+      const isConnected = Boolean(cloudConfig.token && cloudConfig.gistId);
+      const desktopBtn = document.getElementById('btn-cloud-sync');
+      const desktopDot = document.getElementById('cloud-dot-desktop');
+      const desktopLabel = document.getElementById('cloud-btn-label');
+      const mobileBtn = document.getElementById('btn-cloud-sync-mobile');
+      const mobileDot = document.getElementById('cloud-dot-mobile');
+      const modalBadge = document.getElementById('cloud-modal-badge');
+      const modalInfo = document.getElementById('cloud-modal-info');
+      const connectedActions = document.getElementById('cloud-connected-actions');
+      const guideDetails = document.getElementById('cloud-guide-details');
+
+      let dotColor = 'bg-slate-300';
+      let labelText = '☁️ 雲端同步';
+      let badgeText = '尚未連結';
+      let badgeClass = 'px-2 py-0.5 rounded-full font-bold bg-slate-200 text-slate-600';
+
+      if (cloudState === 'syncing') {
+        dotColor = 'bg-amber-400 animate-pulse';
+        labelText = '☁️ 同步中...';
+        badgeText = '同步中...';
+        badgeClass = 'px-2 py-0.5 rounded-full font-bold bg-amber-100 text-amber-700';
+      } else if (cloudState === 'error') {
+        dotColor = 'bg-rose-500';
+        labelText = '⚠️ 同步異常';
+        badgeText = '同步失敗';
+        badgeClass = 'px-2 py-0.5 rounded-full font-bold bg-rose-100 text-rose-700';
+      } else if (isConnected) {
+        dotColor = 'bg-emerald-500';
+        labelText = '☁️ 已雲端同步';
+        badgeText = `已連結 (${cloudConfig.username || 'GitHub'})`;
+        badgeClass = 'px-2 py-0.5 rounded-full font-bold bg-emerald-100 text-emerald-700';
+      }
+
+      if (desktopDot) desktopDot.className = `w-2 h-2 rounded-full inline-block ${dotColor}`;
+      if (mobileDot) mobileDot.className = `w-2 h-2 rounded-full inline-block ${dotColor}`;
+      if (desktopLabel) desktopLabel.textContent = labelText;
+
+      if (desktopBtn) {
+        desktopBtn.className = isConnected && cloudState !== 'error'
+          ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition flex items-center gap-1.5'
+          : 'px-3 py-1.5 rounded-lg text-xs font-bold bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 transition flex items-center gap-1.5';
+      }
+      if (mobileBtn) {
+        mobileBtn.className = isConnected && cloudState !== 'error'
+          ? 'px-2.5 py-2 rounded-lg text-xs font-bold bg-emerald-50 active:bg-emerald-100 text-emerald-700 border border-emerald-200 flex items-center gap-1'
+          : 'px-2.5 py-2 rounded-lg text-xs font-bold bg-sky-50 active:bg-sky-100 text-sky-700 border border-sky-200 flex items-center gap-1';
+      }
+
+      if (modalBadge) {
+        modalBadge.textContent = badgeText;
+        modalBadge.className = badgeClass;
+      }
+      if (modalInfo) {
+        if (isConnected) {
+          modalInfo.innerHTML = `Gist ID：<code class="bg-white px-1.5 py-0.5 rounded border border-slate-200 font-mono text-[11px]">${cloudConfig.gistId}</code><br/>最後同步：<b>${formatSyncClock(cloudConfig.lastSyncAt)}</b>`;
+        } else {
+          modalInfo.textContent = '連結後，每局結束與打字期間都會自動備份到你的 GitHub 帳號。';
+        }
+      }
+      if (connectedActions) {
+        connectedActions.classList.toggle('hidden', !isConnected);
+      }
+      if (guideDetails && isConnected) {
+        guideDetails.removeAttribute('open');
+      }
+    }
+
+    function openCloudModal() {
+      document.getElementById('cloud-token-input').value = cloudConfig.token || '';
+      document.getElementById('cloud-gist-input').value = cloudConfig.gistId || '';
+      updateCloudUI();
+      document.getElementById('cloud-modal').classList.remove('hidden');
+    }
+
+    function closeCloudModal() {
+      document.getElementById('cloud-modal').classList.add('hidden');
+    }
+
+    function toggleTokenVisibility() {
+      const inp = document.getElementById('cloud-token-input');
+      const btn = document.getElementById('btn-toggle-token-vis');
+      if (inp.type === 'password') {
+        inp.type = 'text';
+        btn.textContent = '隱藏';
+      } else {
+        inp.type = 'password';
+        btn.textContent = '顯示';
+      }
+    }
+
+    function getGitHubHeaders(token) {
+      return {
+        'Authorization': `Bearer ${token}`,
+        'Accept': 'application/vnd.github+json',
+        'Content-Type': 'application/json'
+      };
+    }
+
+    async function fetchCloudGistContent(token, gistId) {
+      const res = await fetch(`https://api.github.com/gists/${gistId}`, {
+        headers: getGitHubHeaders(token),
+        cache: 'no-store'
+      });
+      if (!res.ok) throw new Error(`無法讀取 Gist (HTTP ${res.status})`);
+      const data = await res.json();
+      const fileObj = data.files && data.files[CLOUD_GIST_FILENAME];
+      if (!fileObj) return null;
+
+      let text = fileObj.content;
+      if (fileObj.truncated && fileObj.raw_url) {
+        const rawRes = await fetch(fileObj.raw_url, { cache: 'no-store' });
+        if (!rawRes.ok) throw new Error('無法讀取完整雲端檔案');
+        text = await rawRes.text();
+      }
+      return JSON.parse(text);
+    }
+
+    async function findExistingCloudGist(token) {
+      const res = await fetch('https://api.github.com/gists?per_page=100', {
+        headers: getGitHubHeaders(token),
+        cache: 'no-store'
+      });
+      if (!res.ok) throw new Error(`無法查詢 Gist 清單 (HTTP ${res.status})`);
+      const list = await res.json();
+      return list.find(g => g.files && g.files[CLOUD_GIST_FILENAME]) || null;
+    }
+
+    async function createCloudGist(token) {
+      const payload = {
+        description: '三代倉頡 3000 字練習器 - 雲端自動同步紀錄檔',
+        public: false,
+        files: {
+          [CLOUD_GIST_FILENAME]: {
+            content: JSON.stringify(store, null, 2)
+          }
+        }
+      };
+      const res = await fetch('https://api.github.com/gists', {
+        method: 'POST',
+        headers: getGitHubHeaders(token),
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) throw new Error(`建立雲端 Gist 失敗 (HTTP ${res.status})，請確認 Token 有勾選 gist 權限`);
+      return await res.json();
+    }
+
+    async function pushToGitHubCloud(silent = true) {
+      if (!cloudConfig.token || !cloudConfig.gistId) return false;
+      if (cloudSyncInFlight) {
+        cloudPushDirty = true;
+        return false;
+      }
+
+      cloudSyncInFlight = true;
+      cloudPushDirty = false;
+      updateCloudUI('syncing');
+
+      try {
+        const contentStr = JSON.stringify(store, null, 2);
+        const bodyStr = JSON.stringify({
+          files: {
+            [CLOUD_GIST_FILENAME]: { content: contentStr }
+          }
+        });
+        const fetchOpts = {
+          method: 'PATCH',
+          headers: getGitHubHeaders(cloudConfig.token),
+          body: bodyStr
+        };
+        if (bodyStr.length < 55000) {
+          fetchOpts.keepalive = true;
+        }
+
+        const res = await fetch(`https://api.github.com/gists/${cloudConfig.gistId}`, fetchOpts);
+        if (!res.ok) throw new Error(`上傳失敗 (HTTP ${res.status})`);
+
+        cloudConfig.lastSyncAt = Date.now();
+        saveCloudConfig();
+        updateCloudUI('synced');
+        if (!silent) showToast('☁️ 已將最新進度上傳至 GitHub 雲端！');
+        return true;
+      } catch (err) {
+        console.warn('GitHub 雲端上傳失敗：', err);
+        updateCloudUI('error');
+        if (!silent) showToast(`❌ 雲端上傳失敗：${err.message}`, 'red');
+        return false;
+      } finally {
+        cloudSyncInFlight = false;
+        if (cloudPushDirty) {
+          scheduleCloudPush(false);
+        }
+      }
+    }
+
+    function scheduleCloudPush(immediate = false) {
+      if (!cloudConfig.token || !cloudConfig.gistId) return;
+      cloudPushDirty = true;
+      clearTimeout(cloudSyncTimer);
+      const delay = immediate ? 350 : 12000;
+      cloudSyncTimer = setTimeout(() => {
+        pushToGitHubCloud(true);
+      }, delay);
+    }
+
+    function hasLocalProgress(s) {
+      return Object.keys(s.chars || {}).length > 0 || (s.sessions || []).length > 0;
+    }
+
+    async function syncOnStartup() {
+      if (!cloudConfig.token || !cloudConfig.gistId) return;
+      updateCloudUI('syncing');
+      try {
+        const remoteRaw = await fetchCloudGistContent(cloudConfig.token, cloudConfig.gistId);
+        if (!remoteRaw) {
+          await pushToGitHubCloud(true);
+          return;
+        }
+        const remote = migrateStore(remoteRaw);
+        const localHasData = hasLocalProgress(store);
+        const remoteHasData = hasLocalProgress(remote);
+        const localTime = Number(store.updatedAt) || 0;
+        const remoteTime = Number(remote.updatedAt) || 0;
+
+        if ((!localHasData && remoteHasData) || (remoteHasData && remoteTime > localTime)) {
+          store = remote;
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+          applySavedSettings();
+          resetSession(false);
+          cloudConfig.lastSyncAt = Date.now();
+          saveCloudConfig();
+          updateCloudUI('synced');
+          showToast('☁️ 已自動同步雲端最新練習進度！', 'blue');
+        } else if (localHasData && localTime > remoteTime) {
+          await pushToGitHubCloud(true);
+        } else {
+          cloudConfig.lastSyncAt = Date.now();
+          saveCloudConfig();
+          updateCloudUI('synced');
+        }
+      } catch (err) {
+        console.warn('啟動雲端同步失敗：', err);
+        updateCloudUI('error');
+      }
+    }
+
+    async function connectGitHubCloud() {
+      const token = document.getElementById('cloud-token-input').value.trim();
+      let gistId = document.getElementById('cloud-gist-input').value.trim();
+      if (!token) {
+        showToast('請先貼上 GitHub Personal Access Token！', 'amber');
+        return;
+      }
+
+      const btn = document.getElementById('btn-cloud-connect');
+      btn.disabled = true;
+      btn.textContent = '⏳ 驗證並同步中...';
+      updateCloudUI('syncing');
+
+      try {
+        // 1. 驗證 Token 並取得帳號名稱
+        const userRes = await fetch('https://api.github.com/user', {
+          headers: getGitHubHeaders(token),
+          cache: 'no-store'
+        });
+        if (!userRes.ok) {
+          throw new Error('Token 無效或已過期，請重新檢查金鑰');
+        }
+        const userData = await userRes.json();
+
+        // 2. 若未填 Gist ID，自動尋找帳號中現有的練習器紀錄 Gist
+        let foundExisting = false;
+        if (!gistId) {
+          const existing = await findExistingCloudGist(token);
+          if (existing) {
+            gistId = existing.id;
+            foundExisting = true;
+          }
+        } else {
+          foundExisting = true;
+        }
+
+        // 3. 若無現有 Gist 則建立一個私密 Gist；若有則比對本機與雲端進度
+        if (!foundExisting) {
+          const created = await createCloudGist(token);
+          gistId = created.id;
+          cloudConfig = {
+            token,
+            gistId,
+            username: userData.login || 'GitHub',
+            lastSyncAt: Date.now()
+          };
+          saveCloudConfig();
+          document.getElementById('cloud-gist-input').value = gistId;
+          updateCloudUI('synced');
+          showToast(`🎉 已為 ${cloudConfig.username} 建立私密雲端檔並完成首次備份！`);
+        } else {
+          const remoteRaw = await fetchCloudGistContent(token, gistId);
+          cloudConfig = {
+            token,
+            gistId,
+            username: userData.login || 'GitHub',
+            lastSyncAt: Date.now()
+          };
+          saveCloudConfig();
+          document.getElementById('cloud-gist-input').value = gistId;
+
+          if (remoteRaw) {
+            const remote = migrateStore(remoteRaw);
+            const localHasData = hasLocalProgress(store);
+            const remoteHasData = hasLocalProgress(remote);
+            const localTime = Number(store.updatedAt) || 0;
+            const remoteTime = Number(remote.updatedAt) || 0;
+
+            if ((!localHasData && remoteHasData) || (remoteHasData && remoteTime >= localTime)) {
+              store = remote;
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+              applySavedSettings();
+              resetSession(false);
+              updateCloudUI('synced');
+              showToast(`☁️ 已連結 ${cloudConfig.username} 並成功載入雲端進度！`);
+            } else {
+              await pushToGitHubCloud(true);
+              showToast(`☁️ 已連結 ${cloudConfig.username} 並將本機較新進度上傳至雲端！`);
+            }
+          } else {
+            await pushToGitHubCloud(true);
+            showToast(`☁️ 已連結 ${cloudConfig.username} 並完成上傳！`);
+          }
+        }
+
+        // 同步更新儀表板或弱點分頁（若正開著）
+        if (!document.getElementById('tab-dashboard').classList.contains('hidden')) renderDashboardTab();
+        if (!document.getElementById('tab-analysis').classList.contains('hidden')) renderAnalysisTab();
+      } catch (err) {
+        console.warn('連結 GitHub 雲端失敗：', err);
+        updateCloudUI('error');
+        showToast(`❌ 連結失敗：${err.message}`, 'red');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '☁️ 儲存設定並立即同步';
+      }
+    }
+
+    async function manualCloudPull() {
+      if (!cloudConfig.token || !cloudConfig.gistId) return;
+      updateCloudUI('syncing');
+      try {
+        const remoteRaw = await fetchCloudGistContent(cloudConfig.token, cloudConfig.gistId);
+        if (!remoteRaw) throw new Error('雲端尚無紀錄內容');
+        store = migrateStore(remoteRaw);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+        applySavedSettings();
+        resetSession(false);
+        cloudConfig.lastSyncAt = Date.now();
+        saveCloudConfig();
+        updateCloudUI('synced');
+        if (!document.getElementById('tab-dashboard').classList.contains('hidden')) renderDashboardTab();
+        if (!document.getElementById('tab-analysis').classList.contains('hidden')) renderAnalysisTab();
+        showToast('⬇️ 已成功從 GitHub 雲端下載並套用最新進度！');
+        closeCloudModal();
+      } catch (err) {
+        updateCloudUI('error');
+        showToast(`❌ 下載失敗：${err.message}`, 'red');
+      }
+    }
+
+    async function manualCloudPush() {
+      const ok = await pushToGitHubCloud(false);
+      if (ok) closeCloudModal();
+    }
+
+    function disconnectGitHubCloud() {
+      clearTimeout(cloudSyncTimer);
+      cloudConfig = { token: '', gistId: '', username: '', lastSyncAt: 0 };
+      saveCloudConfig();
+      document.getElementById('cloud-token-input').value = '';
+      document.getElementById('cloud-gist-input').value = '';
+      updateCloudUI('idle');
+      showToast('🔌 已中斷這台裝置的雲端同步連結。');
+    }
+
+    // 切換 App 或關閉網頁前，若有尚未上傳的進度立即補傳
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden' && cloudPushDirty && cloudConfig.token && cloudConfig.gistId) {
+        clearTimeout(cloudSyncTimer);
+        pushToGitHubCloud(true);
+      }
+    });
+
+    // =========================================================================
+    // 11. 初始化啟動
+    // =========================================================================
+    window.onload = function () {
+      // 若裝置不支援本機檔案綁定（例如 iPad / 手機 Safari），自動隱藏該按鈕保持介面乾淨
+      if (!('showOpenFilePicker' in window)) {
+        const linkBtn = document.getElementById('btn-link-file');
+        if (linkBtn) linkBtn.classList.add('hidden');
+      }
+
+      applySavedSettings();
+      updateMobileSettingsSummary();
+      session.remainingSec = session.durationSec;
+      initQueue();
+      updateHUD();
+      updateCloudUI();
+
+      // 若已設定 GitHub 雲端同步，開啟頁面時自動檢查並拉取最新進度
+      if (cloudConfig.token && cloudConfig.gistId) {
+        syncOnStartup();
+      }
+
+      // 桌機才自動聚焦輸入框，手機／平板等使用者點擊時再彈出鍵盤
+      if (window.innerWidth >= 1024) {
+        inputEl.focus();
+      }
+    };
+  </script>
+</body>
+</html>
