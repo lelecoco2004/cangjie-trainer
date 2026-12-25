@@ -206,7 +206,7 @@
           </div>
           <div class="min-w-0">
             <h1 class="text-sm sm:text-lg font-extrabold text-slate-800 leading-tight truncate">三代倉頡 1000 / 3000 練習器</h1>
-            <p class="hidden sm:block text-xs text-slate-500">慢字錯字優先推播 · 5~7秒卡關權重 · 每日進步追蹤</p>
+            <p class="hidden sm:block text-xs text-slate-500">每碼耗時權重 · 錯字本局補考 · 每日進步追蹤</p>
           </div>
         </div>
 
@@ -271,7 +271,7 @@
         <div class="flex md:hidden items-center justify-between gap-2">
           <div class="flex items-center gap-1.5 text-xs font-bold text-slate-700 truncate">
             <span>⚙️</span>
-            <span id="mobile-settings-summary" class="truncate">1000字 · 智慧權重 · 10分 · 6秒</span>
+            <span id="mobile-settings-summary" class="truncate">1000字 · 智慧權重 · 10分 · 7秒</span>
           </div>
           <button id="btn-toggle-settings" onclick="toggleMobileSettings()" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 active:bg-slate-200 text-blue-600 shrink-0">
             展開設定 ▾
@@ -319,6 +319,7 @@
               <span class="text-xs font-bold text-slate-500 uppercase tracking-wider mr-1">練習時間</span>
               <div class="inline-flex flex-wrap bg-slate-100 p-1 rounded-xl gap-1" id="duration-selector">
                 <button onclick="setDuration(60)" data-sec="60" class="dur-btn px-2.5 py-2 sm:py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition">1分測試</button>
+                <button onclick="setDuration(300)" data-sec="300" class="dur-btn px-3 py-2 sm:py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition">5分</button>
                 <button onclick="setDuration(600)" data-sec="600" class="dur-btn px-3 py-2 sm:py-1.5 rounded-lg text-xs font-bold bg-blue-600 text-white shadow-sm transition">10分</button>
                 <button onclick="setDuration(900)" data-sec="900" class="dur-btn px-3 py-2 sm:py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition">15分</button>
                 <button onclick="setDuration(1200)" data-sec="1200" class="dur-btn px-3 py-2 sm:py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition">20分</button>
@@ -326,25 +327,25 @@
               </div>
             </div>
 
-            <!-- 卡關停留時間 (5 / 6 / 7 秒) -->
+            <!-- 卡關停留時間 (5 / 6 / 7 秒，預設 7 秒) -->
             <div class="flex flex-wrap items-center gap-2">
-              <span class="text-xs font-bold text-slate-500 uppercase tracking-wider mr-1">卡關停留</span>
+              <span class="text-xs font-bold text-slate-500 uppercase tracking-wider mr-1">自動提示</span>
               <div class="inline-flex bg-slate-100 p-1 rounded-xl gap-1" id="dwell-selector">
                 <button onclick="setDwellTime(5)" data-dwell="5" class="dwell-btn px-3 py-2 sm:py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition">5秒</button>
-                <button onclick="setDwellTime(6)" data-dwell="6" class="dwell-btn px-3 py-2 sm:py-1.5 rounded-lg text-xs font-bold bg-amber-500 text-white shadow-sm transition">6秒</button>
-                <button onclick="setDwellTime(7)" data-dwell="7" class="dwell-btn px-3 py-2 sm:py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition">7秒</button>
+                <button onclick="setDwellTime(6)" data-dwell="6" class="dwell-btn px-3 py-2 sm:py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition">6秒</button>
+                <button onclick="setDwellTime(7)" data-dwell="7" class="dwell-btn px-3 py-2 sm:py-1.5 rounded-lg text-xs font-bold bg-amber-500 text-white shadow-sm transition">7秒</button>
               </div>
             </div>
 
-            <!-- 提示開關 -->
+            <!-- 提示開關（預設關閉常駐提示，7 秒自動開啟提示） -->
             <div class="flex flex-wrap items-center gap-4">
               <label class="inline-flex items-center gap-2 cursor-pointer select-none py-1">
-                <input type="checkbox" id="toggle-hint" checked onchange="updateHintUI()" class="w-4 h-4 text-blue-600 rounded focus:ring-blue-500" />
-                <span class="text-xs font-bold text-slate-700">顯示倉頡提示 <span class="hidden sm:inline text-slate-400 font-normal">(F2)</span></span>
+                <input type="checkbox" id="toggle-hint" onchange="updateHintUI()" class="w-4 h-4 text-blue-600 rounded focus:ring-blue-500" />
+                <span class="text-xs font-bold text-slate-700">常駐倉頡提示 <span class="hidden sm:inline text-slate-400 font-normal">(F2)</span></span>
               </label>
               <label class="inline-flex items-center gap-2 cursor-pointer select-none py-1">
                 <input type="checkbox" id="toggle-auto-hint" checked class="w-4 h-4 text-amber-500 rounded focus:ring-amber-500" />
-                <span class="text-xs font-bold text-slate-700">卡關自動提示 <span id="auto-hint-sec-label" class="text-slate-400 font-normal">(&gt;6秒/打錯)</span></span>
+                <span class="text-xs font-bold text-slate-700">卡關自動提示 <span id="auto-hint-sec-label" class="text-slate-400 font-normal">(&gt;7秒開啟)</span></span>
               </label>
             </div>
           </div>
@@ -363,7 +364,8 @@
         <div class="bg-white rounded-xl sm:rounded-2xl p-2 sm:p-4 shadow-sm border border-slate-200 flex items-center justify-center sm:justify-between text-center sm:text-left">
           <div>
             <p class="text-[10px] sm:text-xs font-bold text-slate-400">速度<span class="hidden sm:inline"> (CPM)</span></p>
-            <p id="hud-cpm" class="text-base sm:text-2xl font-black text-slate-800 font-mono mt-0.5">0 <span class="hidden sm:inline text-xs font-normal text-slate-400">字/分</span></p>
+            <p id="hud-cpm" class="text-base sm:text-2xl font-black text-slate-800 font-mono mt-0.5 leading-tight">0 <span class="hidden sm:inline text-xs font-normal text-slate-400">字/分</span></p>
+            <p id="hud-kpm" class="text-[10px] sm:text-[11px] font-bold text-indigo-500 font-mono">0 碼/分</p>
           </div>
           <span class="hidden sm:inline text-2xl">⚡</span>
         </div>
@@ -384,16 +386,16 @@
       </div>
 
       <!-- 10fastfingers 風格字流區 + 提示列 + 輸入框 -->
-      <div id="typing-card" class="bg-white rounded-2xl p-3 sm:p-6 shadow-md border border-slate-200 space-y-3 sm:space-y-5 relative scroll-mt-2">
+      <div id="typing-card" class="bg-white rounded-2xl p-3 sm:p-6 shadow-md border border-slate-200 space-y-3 sm:space-y-4 relative scroll-mt-2">
         <!-- 專注模式頂部迷你數據條（僅在專注模式顯示） -->
         <div id="focus-mini-hud" class="hidden items-center justify-between gap-2 pb-2 border-b border-slate-100 text-xs font-bold">
-          <div class="flex items-center gap-3 font-mono">
+          <div class="flex items-center gap-2.5 sm:gap-3 font-mono flex-wrap">
             <span class="text-blue-600">⏱️ <span id="mini-timer">10:00</span></span>
-            <span class="text-slate-700">⚡ <span id="mini-cpm">0</span></span>
+            <span class="text-slate-700">⚡ <span id="mini-cpm">0</span>字 <span class="text-indigo-500">(<span id="mini-kpm">0</span>碼)</span></span>
             <span class="text-emerald-600">🎯 <span id="mini-acc">100%</span></span>
             <span class="text-indigo-600">✍️ <span id="mini-count">0</span></span>
           </div>
-          <button onclick="toggleFocusMode()" class="px-2.5 py-1 rounded-lg bg-slate-100 active:bg-slate-200 text-slate-700 text-xs font-bold">
+          <button onclick="toggleFocusMode()" class="px-2.5 py-1 rounded-lg bg-slate-100 active:bg-slate-200 text-slate-700 text-xs font-bold shrink-0">
             ✕ 退出專注
           </button>
         </div>
@@ -420,23 +422,35 @@
           <div class="flex items-center flex-wrap gap-2 sm:gap-3">
             <span class="hidden sm:inline text-xs font-bold text-blue-600 bg-blue-100 px-2.5 py-1 rounded-lg">目前目標字</span>
             <span id="hint-char" class="text-2xl font-black text-slate-800 leading-none">的</span>
-            <div id="hint-code-box" class="flex items-center gap-1.5 sm:gap-2">
+            <div id="hint-code-box" class="hidden flex items-center gap-1.5 sm:gap-2">
               <span id="hint-radicals" class="text-base sm:text-lg font-extrabold text-indigo-700 tracking-wider sm:tracking-widest bg-white px-2.5 sm:px-3 py-0.5 rounded-lg border border-indigo-100 shadow-sm">竹日心戈</span>
               <span id="hint-keys" class="text-xs sm:text-sm font-mono font-bold text-slate-600 bg-slate-100 px-2 sm:px-2.5 py-1 rounded-lg">H A P I</span>
             </div>
-            <span id="hint-hidden-msg" class="hidden text-xs sm:text-sm text-slate-400 italic">已隱藏拆碼</span>
+            <span id="hint-hidden-msg" class="text-xs sm:text-sm text-slate-400 italic">已隱藏拆碼（7秒自動顯示）</span>
           </div>
 
           <!-- 右側：數據 + 觸控快捷按鈕 -->
           <div class="flex items-center gap-1.5 sm:gap-2 ml-auto">
             <span id="hint-char-stats" class="hidden lg:inline text-xs text-slate-500 mr-1">尚未練習過</span>
             <button id="btn-quick-hint" onclick="toggleHintQuick()" title="切換拆碼提示 (F2)" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-white border border-blue-200 text-blue-700 active:bg-blue-100 shadow-sm transition">
-              👁️ 隱藏提示
+              👁️ 看提示
             </button>
             <button id="btn-focus-mode" onclick="toggleFocusMode()" title="專注打字模式（手機／平板最推薦，減少鍵盤遮擋）" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-indigo-50 border border-indigo-200 text-indigo-700 active:bg-indigo-100 shadow-sm transition">
               📱 專注
             </button>
           </div>
+        </div>
+
+        <!-- 上字錯了即時偷瞄拆碼條（打錯直接跳下一字時顯示，不中斷節奏） -->
+        <div id="last-error-bar" class="hidden flex items-center justify-between gap-2 bg-rose-50 border border-rose-200 rounded-xl px-3 sm:px-4 py-2 transition-all">
+          <div class="flex items-center flex-wrap gap-2 text-xs sm:text-sm">
+            <span class="font-extrabold text-rose-600">❌ 上字錯了：</span>
+            <span id="last-err-char" class="text-lg sm:text-xl font-black text-rose-800 leading-none">的</span>
+            <span id="last-err-radicals" class="font-extrabold text-rose-700 bg-white px-2 py-0.5 rounded-md border border-rose-200">竹日心戈</span>
+            <span id="last-err-keys" class="font-mono font-bold text-xs text-rose-600 bg-rose-100/80 px-2 py-0.5 rounded-md">H A P I</span>
+            <span class="text-[11px] text-rose-500 hidden sm:inline">（已排入本局隨機補考 2 次）</span>
+          </div>
+          <button type="button" onclick="hideLastErrorBar()" class="text-rose-400 hover:text-rose-600 font-bold text-xs px-1.5 py-0.5">✕</button>
         </div>
 
         <!-- 原生倉頡輸入區與觸控加大控制按鈕 -->
@@ -479,7 +493,7 @@
         </div>
 
         <p class="hidden sm:flex text-xs text-slate-400 flex-wrap items-center justify-between gap-2">
-          <span>💡 提示：直接切換到你的三代倉頡輸入法，照平常習慣拆碼並按 <b>空白鍵</b> 上字，正確即自動跳下一個字！打錯會自動清空讓你重打。</span>
+          <span>💡 提示：直接用三代倉頡按 <b>空白鍵</b> 上字！打對自動跳下一字；打錯會標紅直接跳下一字，並於上方顯示拆碼且在本局隨機補考 2 次。</span>
           <span>快捷鍵：<b>F2</b> / <b>Alt+H</b> 切換提示 · <b>Esc</b> 略過卡關字</span>
         </p>
       </div>
@@ -569,7 +583,8 @@
             </select>
             <select id="boss-sort-select" onchange="renderAnalysisTab()" class="flex-1 sm:flex-none text-xs font-bold bg-slate-100 border border-slate-200 rounded-xl px-3 py-2 text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
               <option value="weight">排序：綜合權重（最需要練）</option>
-              <option value="time">排序：反應最慢（平均秒數）</option>
+              <option value="timePerCode">排序：每碼最慢（秒/碼）</option>
+              <option value="time">排序：單字最慢（秒/字）</option>
               <option value="errRate">排序：錯誤率最高</option>
               <option value="freq">排序：出現字頻最高</option>
             </select>
@@ -580,14 +595,14 @@
         </div>
 
         <div class="overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0">
-          <table class="w-full text-left border-collapse min-w-[560px]">
+          <table class="w-full text-left border-collapse min-w-[600px]">
             <thead>
               <tr class="border-b border-slate-200 text-xs font-bold text-slate-500 uppercase">
                 <th class="py-3 px-3">排名</th>
                 <th class="py-3 px-3">單字</th>
                 <th class="py-3 px-3">三代倉頡拆碼</th>
                 <th class="py-3 px-3">出現字頻</th>
-                <th class="py-3 px-3">平均耗時</th>
+                <th class="py-3 px-3">單字 / 每碼耗時</th>
                 <th class="py-3 px-3">錯誤次數 / 率</th>
                 <th class="py-3 px-3">推播權重</th>
               </tr>
@@ -604,7 +619,7 @@
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 class="text-base sm:text-lg font-extrabold text-slate-800">🗺️ 高頻字熟練度地圖 (3,000 字分區)</h2>
-            <p class="text-xs text-slate-500">點擊任一字格，即可查看該字的倉頡拆碼與詳細練習數據</p>
+            <p class="text-xs text-slate-500">⬜未練 · 🟥錯字(最近打錯) · 🟩普通(已打對) · 🟦熟練(單字 &lt;1.2秒)</p>
           </div>
           <!-- 分區切換：1-1000 / 1001-2000 / 2001-3000 -->
           <div class="inline-flex bg-slate-100 p-1 rounded-xl gap-1 w-full sm:w-auto justify-between sm:justify-start" id="heatmap-chunk-selector">
@@ -616,20 +631,20 @@
 
         <!-- 統計摘要徽章 -->
         <div class="flex flex-wrap items-center gap-2 text-xs font-bold" id="heatmap-summary-badges">
-          <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600">⬜ 未練: <span id="cnt-unpracticed">1000</span></span>
-          <span class="px-2.5 py-1 rounded-lg bg-red-100 text-red-700">🟥 卡關: <span id="cnt-red">0</span></span>
-          <span class="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-700">🟨 普通: <span id="cnt-yellow">0</span></span>
-          <span class="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-700">🟩 熟練: <span id="cnt-green">0</span></span>
+          <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600">⬜ 未練習: <span id="cnt-unpracticed">1000</span></span>
+          <span class="px-2.5 py-1 rounded-lg bg-red-100 text-red-700">🟥 錯字: <span id="cnt-error">0</span></span>
+          <span class="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-700">🟩 普通: <span id="cnt-normal">0</span></span>
+          <span class="px-2.5 py-1 rounded-lg bg-blue-100 text-blue-700">🟦 熟練 (&lt;1.2s): <span id="cnt-mastered">0</span></span>
         </div>
 
         <!-- 篩選器與搜尋框 -->
         <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
           <div class="flex flex-wrap items-center gap-1.5" id="heatmap-filters">
             <button onclick="setHeatmapFilter('all')" data-filter="all" class="hm-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-600 text-white transition">全部</button>
-            <button onclick="setHeatmapFilter('red')" data-filter="red" class="hm-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-600 hover:bg-red-50 transition">🟥 紅燈卡關</button>
-            <button onclick="setHeatmapFilter('yellow')" data-filter="yellow" class="hm-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-600 hover:bg-amber-50 transition">🟨 黃燈普通</button>
-            <button onclick="setHeatmapFilter('green')" data-filter="green" class="hm-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-600 hover:bg-emerald-50 transition">🟩 綠燈熟練</button>
-            <button onclick="setHeatmapFilter('unpracticed')" data-filter="unpracticed" class="hm-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-600 hover:bg-slate-200 transition">⬜ 尚未練習</button>
+            <button onclick="setHeatmapFilter('error')" data-filter="error" class="hm-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-600 hover:bg-red-50 transition">🟥 錯字</button>
+            <button onclick="setHeatmapFilter('normal')" data-filter="normal" class="hm-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-600 hover:bg-emerald-50 transition">🟩 普通</button>
+            <button onclick="setHeatmapFilter('mastered')" data-filter="mastered" class="hm-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-600 hover:bg-blue-50 transition">🟦 熟練</button>
+            <button onclick="setHeatmapFilter('unpracticed')" data-filter="unpracticed" class="hm-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-600 hover:bg-slate-200 transition">⬜ 未練習</button>
           </div>
           <input type="text" id="heatmap-search" oninput="renderHeatmap()" placeholder="搜尋中文字或倉頡碼..." class="px-3 py-2 sm:py-1.5 text-base sm:text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 w-full sm:w-48" />
         </div>
@@ -672,14 +687,15 @@
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 text-center">
         <div class="bg-blue-50 rounded-2xl p-3">
           <p class="text-xs font-bold text-blue-500">速度 (CPM)</p>
-          <p id="sum-cpm" class="text-2xl font-black text-blue-700 mt-0.5">0</p>
+          <p id="sum-cpm" class="text-2xl font-black text-blue-700 mt-0.5 leading-tight">0</p>
+          <p id="sum-kpm" class="text-[11px] font-bold text-blue-500 font-mono">0 碼/分</p>
         </div>
         <div class="bg-emerald-50 rounded-2xl p-3">
           <p class="text-xs font-bold text-emerald-500">正確率</p>
           <p id="sum-acc" class="text-2xl font-black text-emerald-700 mt-0.5">100%</p>
         </div>
         <div class="bg-indigo-50 rounded-2xl p-3">
-          <p class="text-xs font-bold text-indigo-500">總字數</p>
+          <p class="text-xs font-bold text-indigo-500">完成字數</p>
           <p id="sum-chars" class="text-2xl font-black text-indigo-700 mt-0.5">0</p>
         </div>
         <div class="bg-slate-100 rounded-2xl p-3">
@@ -1013,7 +1029,13 @@
     const STORAGE_KEY = 'cangjie_1000_trainer_v1';
     const CLOUD_CFG_KEY = 'cangjie_github_sync_cfg_v1';
     const CLOUD_GIST_FILENAME = 'cangjie_trainer_progress.json';
-    const SCHEMA_VERSION = 2;
+    const SCHEMA_VERSION = 3;
+
+    // 權重與分類常數：打錯權重上升 +4.0，打對下降一半 -2.0；熟練門檻為單字平均耗時 < 1.2 秒
+    const WEIGHT_ERR_STEP = 4.0;
+    const WEIGHT_OK_STEP = 2.0;
+    const MASTERED_SEC_THRESHOLD = 1.2;
+    const UNPRACTICED_WEIGHT = 99.0;
 
     let linkedFileHandle = null;
     let fileSyncTimer = null;
@@ -1053,14 +1075,14 @@
       return {
         schemaVersion: SCHEMA_VERSION,
         updatedAt: Date.now(),
-        chars: {},    // char -> { count, errors, totalTime }
+        chars: {},    // char -> { count, errors, totalTime, errPenalty, lastResult, lastDate, todayCount }
         daily: {},    // 'YYYY-MM-DD' -> { chars, errors, timeSec, sessions }
-        sessions: [], // [{ date, timestamp, mode, durationSec, chars, errors, cpm, acc }]
+        sessions: [], // [{ date, timestamp, mode, durationSec, chars, errors, cpm, kpm, acc }]
         pbCpm: 0,
         settings: {
           scope: '1000',
           durationSec: 600,
-          dwellTime: 6
+          dwellTime: 7
         }
       };
     }
@@ -1069,12 +1091,35 @@
       const base = getDefaultStore();
       if (!rawObj || typeof rawObj !== 'object') return base;
 
+      const prevVer = Number(rawObj.schemaVersion) || 1;
       const merged = Object.assign({}, base, rawObj);
       merged.chars = (rawObj.chars && typeof rawObj.chars === 'object') ? rawObj.chars : {};
       merged.daily = (rawObj.daily && typeof rawObj.daily === 'object') ? rawObj.daily : {};
       merged.sessions = Array.isArray(rawObj.sessions) ? rawObj.sessions : [];
       merged.pbCpm = Number(rawObj.pbCpm) || 0;
       merged.settings = Object.assign({}, base.settings, rawObj.settings || {});
+
+      // 從舊版升級到 v3：平滑補齊每字新欄位，並將預設自動提示時間調整為 7 秒
+      if (prevVer < 3) {
+        merged.settings.dwellTime = 7;
+      }
+
+      Object.keys(merged.chars).forEach(ch => {
+        const rec = merged.chars[ch];
+        if (!rec || typeof rec !== 'object') return;
+        rec.count = Number(rec.count) || 0;
+        rec.errors = Number(rec.errors) || 0;
+        rec.totalTime = Number(rec.totalTime) || 0;
+        if (typeof rec.errPenalty !== 'number') {
+          rec.errPenalty = Math.max(0, Math.min(20, rec.errors * WEIGHT_ERR_STEP - rec.count * WEIGHT_OK_STEP));
+        }
+        if (rec.lastResult !== 'ok' && rec.lastResult !== 'err') {
+          rec.lastResult = (rec.count === 0 && rec.errors > 0) ? 'err' : 'ok';
+        }
+        if (typeof rec.lastDate !== 'string') rec.lastDate = '';
+        if (typeof rec.todayCount !== 'number') rec.todayCount = 0;
+      });
+
       merged.schemaVersion = SCHEMA_VERSION;
       return merged;
     }
@@ -1147,7 +1192,7 @@
       mode: 'smart',       // 'smart' | 'boss'
       durationSec: 600,    // 預設 10 分鐘
       remainingSec: 600,
-      dwellTime: 6,        // 預設卡關停留時間 6 秒 (5 / 6 / 7)
+      dwellTime: 7,        // 預設 7 秒自動開啟提示 (5 / 6 / 7)
       started: false,
       paused: false,
       finished: false,
@@ -1155,17 +1200,31 @@
       stuckTimerId: null,
       elapsedPracticeSec: 0,
       completedCount: 0,
+      completedCodes: 0,   // 本局總打對碼數（用於計算字碼速度 KPM）
       errorCount: 0,
       queue: [],
+      usedChars: new Set(), // 本局已排入的一般字（同局不重複出現第二次，除錯字補考外）
       currentIndex: 0,
       charStartMs: null,
       isComposing: false,
+      lastCommitAt: 0,      // IME 防連發時間戳
       sessionCharLog: {}
     };
 
+    function getCodeLen(ch) {
+      const cj = CJ_MAP[ch];
+      return (cj && cj.keys) ? Math.max(1, cj.keys.length) : 1;
+    }
+
+    function getCharTodayCount(rec, todayKey) {
+      if (!rec || rec.lastDate !== todayKey) return 0;
+      return Number(rec.todayCount) || 0;
+    }
+
     function getCharStat(ch) {
       const rec = store.chars[ch];
-      const dwell = session.dwellTime || 6;
+      const codeLen = getCodeLen(ch);
+      const todayKey = getTodayKey();
 
       if (!rec || (rec.count === 0 && rec.errors === 0)) {
         return {
@@ -1173,9 +1232,14 @@
           errors: 0,
           totalTime: 0,
           practiced: false,
+          codeLen,
           avgTime: 0,
+          avgTimePerCode: 0,
           errRate: 0,
-          weight: 3.0,
+          errPenalty: 0,
+          lastResult: null,
+          todayCount: 0,
+          weight: UNPRACTICED_WEIGHT,
           level: 'unpracticed'
         };
       }
@@ -1184,38 +1248,73 @@
       const errors = rec.errors || 0;
       const totalTime = rec.totalTime || 0;
       const practiced = count > 0;
-      const avgTime = practiced ? (totalTime / count) : dwell;
+      const avgTime = practiced ? (totalTime / count) : (session.dwellTime || 7);
+      // 權重耗時改成「每碼耗時」：時間除以字碼數，避免長碼字被誤拉高權重
+      const avgTimePerCode = avgTime / codeLen;
       const totalAtt = count + errors;
       const errRate = totalAtt > 0 ? (errors / totalAtt) : 0;
+      const errPenalty = typeof rec.errPenalty === 'number' ? rec.errPenalty : 0;
+      const lastResult = rec.lastResult || (practiced ? 'ok' : 'err');
+      const todayCount = getCharTodayCount(rec, todayKey);
 
-      let level = 'green';
-      if (!practiced || avgTime >= dwell || errRate >= 0.2) {
-        level = 'red';
-      } else if (avgTime >= dwell * 0.45 || errRate >= 0.08) {
-        level = 'yellow';
+      // 四色分類：
+      // 1. 錯字 (error)：最近一次有打錯，下次打對就解除
+      // 2. 熟練 (mastered)：最近一次打對，且單字總平均耗時 < 1.2 秒
+      // 3. 普通 (normal)：最近一次打對（只要打對過就是普通綠色）
+      let level = 'normal';
+      if (lastResult === 'err' || !practiced) {
+        level = 'error';
+      } else if (avgTime < MASTERED_SEC_THRESHOLD) {
+        level = 'mastered';
       }
 
-      let weight = 1.0;
-      if (avgTime >= dwell) {
-        weight += 4.5 + (avgTime - dwell) * 1.5;
-      } else {
-        weight += (avgTime / dwell) * 2.5;
+      // 權重計算：以每碼耗時為基底 + 動態錯誤懲罰（打錯 +4，打對 -2）
+      const baseCodeTimeWeight = Math.min(12, Math.max(0.4, avgTimePerCode * 3.0));
+      let weight = baseCodeTimeWeight + errPenalty;
+      if (level === 'mastered' && errPenalty === 0) {
+        weight = Math.max(0.3, weight * 0.6);
       }
-      weight += errRate * 12 + Math.min(errors, 10) * 0.5;
-      weight = Math.max(0.5, Math.min(30, weight));
+      weight = Math.max(0.3, Math.min(50, weight));
 
-      return { count, errors, totalTime, practiced, avgTime, errRate, weight, level };
+      return {
+        count,
+        errors,
+        totalTime,
+        practiced,
+        codeLen,
+        avgTime,
+        avgTimePerCode,
+        errRate,
+        errPenalty,
+        lastResult,
+        todayCount,
+        weight,
+        level
+      };
+    }
+
+    function weightedPick(items, lastChar) {
+      if (!items.length) return null;
+      let totalWeight = 0;
+      const weights = items.map(item => {
+        const w = (item.ch === lastChar && items.length > 1) ? 0 : Math.max(0.1, item.st.weight);
+        totalWeight += w;
+        return w;
+      });
+      if (totalWeight <= 0) return items[0].ch;
+      let r = Math.random() * totalWeight;
+      for (let i = 0; i < items.length; i++) {
+        r -= weights[i];
+        if (r <= 0) return items[i].ch;
+      }
+      return items[items.length - 1].ch;
     }
 
     function pickNextChar(lastChar) {
       const pool = getCharListByScope(session.scope);
       if (!pool.length) return '的';
 
-      const pendingSet = new Set();
-      for (let i = session.currentIndex; i < session.queue.length; i++) {
-        pendingSet.add(session.queue[i].ch);
-      }
-
+      // 魔王字特訓模式：鎖定已練過、權重最高的前 40 字（盡量遵守同局不重複，不足時自動放寬）
       if (session.mode === 'boss') {
         const practicedRanked = pool
           .map(ch => ({ ch, st: getCharStat(ch) }))
@@ -1223,148 +1322,97 @@
           .sort((a, b) => b.st.weight - a.st.weight);
 
         if (practicedRanked.length < 5) {
-          const nextNew = pool.find(ch => !pendingSet.has(ch) && ch !== lastChar);
+          const nextNew = pool.find(ch => !session.usedChars.has(ch) && ch !== lastChar);
           return nextNew || pool[0];
         }
 
-        const candidates = practicedRanked.slice(0, 40).map(x => x.ch);
-        let totalWeight = 0;
-        const weights = candidates.map(ch => {
-          const w = (ch === lastChar && candidates.length > 1) ? 0 : getCharStat(ch).weight;
-          totalWeight += w;
-          return w;
-        });
-        let r = Math.random() * totalWeight;
-        for (let i = 0; i < candidates.length; i++) {
-          r -= weights[i];
-          if (r <= 0) return candidates[i];
+        const topBoss = practicedRanked.slice(0, 40);
+        // 先挑本局未出現過且今日未滿 2 次（錯字豁免）
+        let candidates = topBoss.filter(x => !session.usedChars.has(x.ch) && (x.st.level === 'error' || x.st.todayCount < 2));
+        // 自動放寬 1：放寬今日 2 次上限
+        if (candidates.length === 0) {
+          candidates = topBoss.filter(x => !session.usedChars.has(x.ch));
         }
-        return candidates[candidates.length - 1];
+        // 自動放寬 2：若 40 字已在本局全部出過，放寬同局不重複（只避免連號）
+        if (candidates.length === 0) {
+          candidates = topBoss;
+        }
+        return weightedPick(candidates, lastChar) || topBoss[0].ch;
       }
 
-      const practicedChars = [];
-      let redCount = 0;
-      let nextHighFreqNewChar = null;
-
+      // 智慧權重模式：
+      // 規則 1：沒打過的字權重最高，優先依高頻到低頻順序出現（同局不重複）
       for (let i = 0; i < pool.length; i++) {
         const ch = pool[i];
+        if (session.usedChars.has(ch) || ch === lastChar) continue;
         const st = getCharStat(ch);
-        if (st.practiced || st.errors > 0) {
-          practicedChars.push({ ch, st });
-          if (st.level === 'red') redCount++;
-        } else if (!nextHighFreqNewChar && !pendingSet.has(ch) && ch !== lastChar) {
-          nextHighFreqNewChar = ch;
+        if (st.level === 'unpracticed') {
+          return ch;
         }
       }
 
-      if (practicedChars.length < 3 && nextHighFreqNewChar) {
-        return nextHighFreqNewChar;
+      // 規則 2：新字皆已出完時，從舊字中挑選「本局未出現」且「錯字 OR 今日出現 < 2 次」的字，依權重高到低抽選
+      const allOld = pool.map(ch => ({ ch, st: getCharStat(ch) }));
+      let eligible = allOld.filter(x =>
+        !session.usedChars.has(x.ch) &&
+        (x.st.level === 'error' || x.st.todayCount < 2)
+      );
+
+      // 安全防呆放寬 1：若今日全庫皆已打滿 2 次，自動放寬今日上限（仍維持同局不重複）
+      if (eligible.length === 0) {
+        eligible = allOld.filter(x => !session.usedChars.has(x.ch));
       }
 
-      if (nextHighFreqNewChar) {
-        const newCharProb = Math.max(0.25, 0.78 - redCount * 0.05);
-        if (Math.random() < newCharProb) {
-          return nextHighFreqNewChar;
-        }
+      // 安全防呆放寬 2：若單局已打完整個字庫，放寬同局不重複（只避免連續重複）
+      if (eligible.length === 0) {
+        eligible = allOld;
       }
 
-      if (practicedChars.length > 0) {
-        let totalWeight = 0;
-        const weights = practicedChars.map(item => {
-          const w = (item.ch === lastChar && practicedChars.length > 1) ? 0 : item.st.weight;
-          totalWeight += w;
-          return w;
-        });
-        if (totalWeight > 0) {
-          let r = Math.random() * totalWeight;
-          for (let i = 0; i < practicedChars.length; i++) {
-            r -= weights[i];
-            if (r <= 0) return practicedChars[i].ch;
-          }
-        }
-        return practicedChars[practicedChars.length - 1].ch;
-      }
-
-      return nextHighFreqNewChar || pool[0];
+      // 取權重最高的批次做加權抽題，讓高權重慢字/錯字明顯優先出現
+      eligible.sort((a, b) => b.st.weight - a.st.weight);
+      const topSlice = eligible.slice(0, Math.min(eligible.length, 30));
+      return weightedPick(topSlice, lastChar) || pool[0];
     }
 
-    // =========================================================================
-    // 3. 手機／平板介面輔助控制（收合設定、專注模式、自動捲動對齊）
-    // =========================================================================
-    function updateMobileSettingsSummary() {
-      const scopeLabel = session.scope === '1000' ? '1000字' : session.scope === '3000' ? '3000字' : '進階2000字';
-      const modeLabel = session.mode === 'smart' ? '智慧權重' : '魔王特訓';
-      const durLabel = session.durationSec === 60 ? '1分' : `${Math.round(session.durationSec / 60)}分`;
-      const el = document.getElementById('mobile-settings-summary');
-      if (el) {
-        el.textContent = `${scopeLabel} · ${modeLabel} · ${durLabel} · ${session.dwellTime}秒`;
-      }
-    }
-
-    function toggleMobileSettings(forceClose = false) {
-      const body = document.getElementById('settings-body');
-      const btn = document.getElementById('btn-toggle-settings');
-      if (!body || !btn) return;
-      const isHidden = body.classList.contains('hidden');
-      if (forceClose || !isHidden) {
-        body.classList.add('hidden');
-        btn.textContent = '展開設定 ▾';
-      } else {
-        body.classList.remove('hidden');
-        btn.textContent = '收合設定 ▴';
-      }
-    }
-
-    function toggleFocusMode() {
-      const active = document.body.classList.toggle('focus-mode');
-      const btn = document.getElementById('btn-focus-mode');
-      if (btn) {
-        btn.textContent = active ? '✕ 退出專注' : '📱 專注';
-        btn.className = active
-          ? 'px-2.5 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 border border-indigo-600 text-white shadow-sm transition'
-          : 'px-2.5 py-1.5 rounded-lg text-xs font-bold bg-indigo-50 border border-indigo-200 text-indigo-700 active:bg-indigo-100 shadow-sm transition';
-      }
-      setTimeout(() => {
-        renderStream();
-        if (active) {
-          document.getElementById('typing-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }
-      }, 60);
-    }
-
-    function toggleHintQuick() {
-      const chk = document.getElementById('toggle-hint');
-      chk.checked = !chk.checked;
-      updateHintUI();
-    }
-
-    function clearTypingInput() {
-      inputEl.value = '';
-      session.isComposing = false;
-      imeBadge.classList.add('hidden');
-      document.getElementById('btn-clear-input').classList.add('hidden');
-      inputEl.focus();
-    }
-
-    // =========================================================================
-    // 4. 字流渲染、提示條更新、計時器與成績寫入
-    // =========================================================================
-    function initQueue() {
-      session.queue = [];
-      session.currentIndex = 0;
+    // 打錯時於同一次練習的後方隨機插隊補考 2 次
+    function scheduleRetryInSession(ch) {
       ensureQueueBuffer();
-      renderStream();
-      updateCurrentHint(false);
-    }
+      const baseIdx = session.currentIndex + 1;
 
-    function ensureQueueBuffer() {
-      const needed = session.currentIndex + 30;
-      while (session.queue.length < needed) {
-        const lastCh = session.queue.length > 0 ? session.queue[session.queue.length - 1].ch : null;
-        session.queue.push({
-          ch: pickNextChar(lastCh),
+      // 檢查未來待考隊列中已經排了幾次這個字的補考，補滿至 2 次
+      let existingRetries = 0;
+      for (let i = baseIdx; i < session.queue.length; i++) {
+        if (session.queue[i].isRetry && session.queue[i].ch === ch) {
+          existingRetries++;
+        }
+      }
+      const needed = Math.max(0, 2 - existingRetries);
+      if (needed === 0) return;
+
+      // 兩段隨機距離：第一次隔 2~6 字馬上考，第二次隔 9~17 字再次鞏固
+      const ranges = [[2, 6], [9, 17]];
+      for (let k = 0; k < needed; k++) {
+        const [minOff, maxOff] = ranges[k] || [6, 14];
+        const randOff = minOff + Math.floor(Math.random() * (maxOff - minOff + 1));
+        let insertPos = Math.min(session.queue.length, baseIdx + randOff);
+
+        // 避開與相鄰字重複
+        let guard = 0;
+        while (
+          guard < 6 &&
+          insertPos < session.queue.length &&
+          ((session.queue[insertPos - 1] && session.queue[insertPos - 1].ch === ch) ||
+           (session.queue[insertPos] && session.queue[insertPos].ch === ch))
+        ) {
+          insertPos++;
+          guard++;
+        }
+
+        session.queue.splice(insertPos, 0, {
+          ch,
           status: 'pending',
-          hadError: false
+          hadError: false,
+          isRetry: true
         });
       }
     }
@@ -1408,6 +1456,33 @@
       }
     }
 
+    // =========================================================================
+    // 4. 字流初始化、提示條更新、計時器與成績寫入
+    // =========================================================================
+    function initQueue() {
+      session.queue = [];
+      session.usedChars = new Set();
+      session.currentIndex = 0;
+      ensureQueueBuffer();
+      renderStream();
+      updateCurrentHint(false);
+    }
+
+    function ensureQueueBuffer() {
+      const needed = session.currentIndex + 26;
+      while (session.queue.length < needed) {
+        const lastCh = session.queue.length > 0 ? session.queue[session.queue.length - 1].ch : null;
+        const nextCh = pickNextChar(lastCh);
+        session.usedChars.add(nextCh);
+        session.queue.push({
+          ch: nextCh,
+          status: 'pending',
+          hadError: false,
+          isRetry: false
+        });
+      }
+    }
+
     function updateCurrentHint(forceShow) {
       const currentItem = session.queue[session.currentIndex];
       if (!currentItem) return;
@@ -1423,7 +1498,12 @@
       const toggleChecked = document.getElementById('toggle-hint').checked;
       const showHint = toggleChecked || forceShow;
       document.getElementById('hint-code-box').classList.toggle('hidden', !showHint);
-      document.getElementById('hint-hidden-msg').classList.toggle('hidden', showHint);
+      const hiddenMsgEl = document.getElementById('hint-hidden-msg');
+      hiddenMsgEl.classList.toggle('hidden', showHint);
+      if (!showHint) {
+        const autoOn = document.getElementById('toggle-auto-hint').checked;
+        hiddenMsgEl.textContent = autoOn ? `已隱藏拆碼（${session.dwellTime}秒自動顯示）` : '已隱藏拆碼';
+      }
 
       const quickHintBtn = document.getElementById('btn-quick-hint');
       if (quickHintBtn) {
@@ -1431,16 +1511,29 @@
       }
 
       const statsEl = document.getElementById('hint-char-stats');
-      if (!st.practiced && st.errors === 0) {
-        statsEl.textContent = `字頻 #${cj.rank} · 尚未練習過`;
+      if (st.level === 'unpracticed') {
+        statsEl.textContent = `字頻 #${cj.rank} · 尚未練習過（最高優先）`;
       } else {
-        const avgStr = st.practiced ? `${st.avgTime.toFixed(1)}秒` : '--';
-        statsEl.textContent = `字頻 #${cj.rank} · 練過 ${st.count} 次 · 平均 ${avgStr} · 錯 ${st.errors} 次 · 權重 ${st.weight.toFixed(1)}x`;
+        const avgStr = st.practiced ? `${st.avgTime.toFixed(1)}秒 (${st.avgTimePerCode.toFixed(2)}秒/碼)` : '--';
+        statsEl.textContent = `字頻 #${cj.rank} · 今日 ${st.todayCount} 次 · 平均 ${avgStr} · 權重 ${st.weight.toFixed(1)}x`;
       }
     }
 
     function updateHintUI() {
       updateCurrentHint(false);
+    }
+
+    function showLastErrorBar(ch) {
+      const cj = CJ_MAP[ch] || { keys: '?', radicals: '?' };
+      const bar = document.getElementById('last-error-bar');
+      document.getElementById('last-err-char').textContent = ch;
+      document.getElementById('last-err-radicals').textContent = cj.radicals;
+      document.getElementById('last-err-keys').textContent = cj.keys.split('').join(' ');
+      bar.classList.remove('hidden', 'opacity-75');
+    }
+
+    function hideLastErrorBar() {
+      document.getElementById('last-error-bar').classList.add('hidden');
     }
 
     function startStuckTimer() {
@@ -1477,37 +1570,63 @@
       const timeStr = formatTime(session.remainingSec);
       const mins = session.elapsedPracticeSec / 60;
       const cpm = mins > 0 ? Math.round(session.completedCount / mins) : 0;
+      const kpm = mins > 0 ? Math.round(session.completedCodes / mins) : 0;
+      // 正確率公式：打對字數 ÷ 總作答字數（打對 + 打錯/略過），每題只計一次
       const totalAtt = session.completedCount + session.errorCount;
       const acc = totalAtt > 0 ? Math.round((session.completedCount / totalAtt) * 100) : 100;
 
       document.getElementById('hud-timer').textContent = timeStr;
       document.getElementById('hud-cpm').innerHTML = `${cpm} <span class="hidden sm:inline text-xs font-normal text-slate-400">字/分</span>`;
+      document.getElementById('hud-kpm').textContent = `${kpm} 碼/分`;
       document.getElementById('hud-acc').textContent = `${acc}%`;
       document.getElementById('hud-count').textContent = session.completedCount;
 
       // 同步更新專注模式迷你 HUD
       document.getElementById('mini-timer').textContent = timeStr;
       document.getElementById('mini-cpm').textContent = cpm;
+      document.getElementById('mini-kpm').textContent = kpm;
       document.getElementById('mini-acc').textContent = `${acc}%`;
       document.getElementById('mini-count').textContent = session.completedCount;
     }
 
     function recordCharResult(ch, elapsedSec, isError) {
       const clampedSec = Math.max(0.1, Math.min(30, elapsedSec));
+      const todayKey = getTodayKey();
 
       if (!store.chars[ch]) {
-        store.chars[ch] = { count: 0, errors: 0, totalTime: 0 };
+        store.chars[ch] = {
+          count: 0,
+          errors: 0,
+          totalTime: 0,
+          errPenalty: 0,
+          lastResult: 'ok',
+          lastDate: todayKey,
+          todayCount: 0
+        };
       }
+      const rec = store.chars[ch];
+      if (rec.lastDate !== todayKey) {
+        rec.lastDate = todayKey;
+        rec.todayCount = 0;
+      }
+      rec.todayCount += 1;
+
       if (!session.sessionCharLog[ch]) {
         session.sessionCharLog[ch] = { count: 0, errors: 0, totalTime: 0 };
       }
 
       if (isError) {
-        store.chars[ch].errors += 1;
+        rec.errors += 1;
+        // 打錯：權重上升 +4.0，並標記為紅燈錯字
+        rec.errPenalty = Math.min(36, (Number(rec.errPenalty) || 0) + WEIGHT_ERR_STEP);
+        rec.lastResult = 'err';
         session.sessionCharLog[ch].errors += 1;
       } else {
-        store.chars[ch].count += 1;
-        store.chars[ch].totalTime += clampedSec;
+        rec.count += 1;
+        rec.totalTime += clampedSec;
+        // 打對：權重下降（為打錯上升的一半 -2.0），並解除紅燈錯字狀態
+        rec.errPenalty = Math.max(0, (Number(rec.errPenalty) || 0) - WEIGHT_OK_STEP);
+        rec.lastResult = 'ok';
         session.sessionCharLog[ch].count += 1;
         session.sessionCharLog[ch].totalTime += clampedSec;
       }
@@ -1516,11 +1635,12 @@
     }
 
     // =========================================================================
-    // 5. 原生倉頡 IME 輸入處理（相容電腦、iPad、iPhone、Android 虛擬與實體鍵盤）
+    // 5. 原生倉頡 IME 輸入處理（強化防連發、防誤判，確保正確率 100% 精準）
     // =========================================================================
     const inputEl = document.getElementById('typing-input');
     const imeBadge = document.getElementById('ime-status-badge');
     const clearBtn = document.getElementById('btn-clear-input');
+    const CJK_REGEX = /[\u4e00-\u9fff\u3400-\u4dbf\uf900-\ufaff]/g;
 
     // 手機與平板點擊輸入框時：自動收合設定區並把打字區平滑捲到視窗上方，避免被虛擬鍵盤遮住
     inputEl.addEventListener('focus', () => {
@@ -1545,10 +1665,11 @@
       }
     });
 
-    inputEl.addEventListener('compositionend', () => {
+    inputEl.addEventListener('compositionend', (e) => {
       session.isComposing = false;
       imeBadge.classList.add('hidden');
-      setTimeout(() => evaluateInput(), 10);
+      const committed = (e && typeof e.data === 'string' && e.data.length > 0) ? e.data : inputEl.value;
+      evaluateInput(committed);
     });
 
     inputEl.addEventListener('input', (e) => {
@@ -1562,65 +1683,75 @@
       if (!session.started && inputEl.value.length > 0) {
         startSessionTimer();
       }
-      if (!session.isComposing && !(e && e.isComposing)) {
-        evaluateInput();
-      }
+      // 防止 compositionend 剛處理完，緊接著同一次上字的 input 事件重複觸發誤判
+      if (session.isComposing || (e && e.isComposing)) return;
+      if (Date.now() - session.lastCommitAt < 40) return;
+
+      evaluateInput(inputEl.value);
     });
 
-    function evaluateInput() {
+    function evaluateInput(forcedText) {
       if (session.finished || session.paused || session.isComposing) return;
-      const rawVal = inputEl.value;
-      // 過濾半形與全形空白
-      const val = rawVal.replace(/[\s\u3000]+/g, '');
-      if (!val) {
+      const rawVal = typeof forcedText === 'string' ? forcedText : inputEl.value;
+      const cleaned = rawVal.replace(/[\s\u3000]+/g, '');
+      if (!cleaned) {
         inputEl.value = '';
         clearBtn.classList.add('hidden');
         return;
       }
 
-      // 若是純英數尚未組字（例如誤切英文輸入法），不判定為中文錯誤
-      if (/^[A-Za-z0-9]+$/.test(val)) {
+      // 僅對實際上字的中文字元進行判定，完全忽略純英數、空白與標點，避免輸入法誤判拉低正確率
+      const cjkChars = cleaned.match(CJK_REGEX);
+      if (!cjkChars || cjkChars.length === 0) {
         return;
       }
 
+      session.lastCommitAt = Date.now();
       const currentItem = session.queue[session.currentIndex];
       if (!currentItem) return;
       const target = currentItem.ch;
 
       const now = Date.now();
       const elapsedSec = (now - (session.charStartMs || now)) / 1000;
+      const isCorrect = cjkChars.includes(target);
 
-      if (val === target || val.endsWith(target)) {
+      // 立刻清空輸入框，避免殘留字元影響下一個字
+      inputEl.value = '';
+      clearBtn.classList.add('hidden');
+
+      if (isCorrect) {
         currentItem.status = 'ok';
         session.completedCount++;
+        session.completedCodes += getCodeLen(target);
         recordCharResult(target, elapsedSec, false);
 
-        inputEl.value = '';
-        clearBtn.classList.add('hidden');
-        session.currentIndex++;
-        session.charStartMs = Date.now();
-        ensureQueueBuffer();
-        renderStream();
-        updateCurrentHint(false);
-        startStuckTimer();
-        updateHUD();
+        // 打對後將「上字錯了」條微幅淡化（仍保留拆碼供參考）
+        const errBar = document.getElementById('last-error-bar');
+        if (!errBar.classList.contains('hidden')) {
+          errBar.classList.add('opacity-75');
+        }
       } else {
+        // 打錯直接標紅、記錄錯誤、顯示上字拆碼、排入本局隨機補考 2 次，並直接跳下一字
+        currentItem.status = 'err';
         currentItem.hadError = true;
         session.errorCount++;
         recordCharResult(target, elapsedSec, true);
+        showLastErrorBar(target);
+        scheduleRetryInSession(target);
 
-        inputEl.value = '';
-        clearBtn.classList.add('hidden');
         inputEl.classList.remove('animate-shake', 'border-red-500');
         void inputEl.offsetWidth;
         inputEl.classList.add('animate-shake', 'border-red-500');
-        setTimeout(() => inputEl.classList.remove('border-red-500'), 350);
-
-        if (document.getElementById('toggle-auto-hint').checked) {
-          updateCurrentHint(true);
-        }
-        updateHUD();
+        setTimeout(() => inputEl.classList.remove('border-red-500'), 320);
       }
+
+      session.currentIndex++;
+      session.charStartMs = Date.now();
+      ensureQueueBuffer();
+      renderStream();
+      updateCurrentHint(false);
+      startStuckTimer();
+      updateHUD();
     }
 
     function skipCurrentChar() {
@@ -1634,6 +1765,8 @@
       currentItem.hadError = true;
       session.errorCount++;
       recordCharResult(currentItem.ch, session.dwellTime, true);
+      showLastErrorBar(currentItem.ch);
+      scheduleRetryInSession(currentItem.ch);
 
       inputEl.value = '';
       clearBtn.classList.add('hidden');
@@ -1647,24 +1780,66 @@
       inputEl.focus();
     }
 
-    // 視窗尺寸或平板旋轉時重新對齊字流
-    window.addEventListener('resize', () => {
-      renderStream();
-    });
+    function clearTypingInput() {
+      inputEl.value = '';
+      clearBtn.classList.add('hidden');
+      inputEl.focus();
+    }
 
-    // 全域鍵盤快捷鍵：F2 / Alt+H 切換拆碼提示，Esc 略過當前字
+    function toggleHintQuick() {
+      const cb = document.getElementById('toggle-hint');
+      cb.checked = !cb.checked;
+      updateHintUI();
+    }
+
+    function toggleFocusMode() {
+      const isFocus = document.body.classList.toggle('focus-mode');
+      const btn = document.getElementById('btn-focus-mode');
+      if (btn) {
+        btn.textContent = isFocus ? '✕ 退出' : '📱 專注';
+      }
+      setTimeout(() => renderStream(), 60);
+    }
+
+    function toggleMobileSettings(forceCollapse) {
+      const body = document.getElementById('settings-body');
+      const btn = document.getElementById('btn-toggle-settings');
+      if (!body || !btn) return;
+      const shouldHide = typeof forceCollapse === 'boolean' ? forceCollapse : !body.classList.contains('hidden');
+      body.classList.toggle('hidden', shouldHide);
+      btn.textContent = shouldHide ? '展開設定 ▾' : '收合設定 ▴';
+    }
+
+    function updateMobileSettingsSummary() {
+      const el = document.getElementById('mobile-settings-summary');
+      if (!el) return;
+      const scopeTxt = session.scope === '1000' ? '1000字' : session.scope === '3000' ? '3000字' : '進階2000字';
+      const modeTxt = session.mode === 'boss' ? '魔王特訓' : '智慧權重';
+      const durTxt = `${Math.round(session.durationSec / 60)}分`;
+      el.textContent = `${scopeTxt} · ${modeTxt} · ${durTxt} · ${session.dwellTime}秒`;
+    }
+
+    // 全域快捷鍵（F2 / Alt+H 切換提示、Esc 略過卡關字）
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'F2' || (e.altKey && e.key.toLowerCase() === 'h')) {
+      const isPracticeVisible = !document.getElementById('tab-practice').classList.contains('hidden');
+      const hasOpenModal = ['summary-modal', 'reset-modal', 'sync-modal', 'cloud-modal'].some(
+        id => !document.getElementById(id).classList.contains('hidden')
+      );
+      if (!isPracticeVisible || hasOpenModal) return;
+
+      if (e.key === 'F2' || (e.altKey && (e.key === 'h' || e.key === 'H'))) {
         e.preventDefault();
         toggleHintQuick();
-        const isChecked = document.getElementById('toggle-hint').checked;
-        showToast(isChecked ? '💡 已開啟倉頡拆碼提示' : '🙈 已隱藏倉頡拆碼提示', 'blue');
       } else if (e.key === 'Escape') {
-        const practiceVisible = !document.getElementById('tab-practice').classList.contains('hidden');
-        if (practiceVisible && !session.paused && !session.finished) {
-          e.preventDefault();
-          skipCurrentChar();
-        }
+        e.preventDefault();
+        skipCurrentChar();
+      }
+    });
+
+    // 視窗縮放或手機旋轉時重新對齊字流
+    window.addEventListener('resize', () => {
+      if (!document.getElementById('tab-practice').classList.contains('hidden')) {
+        renderStream();
       }
     });
 
@@ -1701,10 +1876,11 @@
           btn.className = 'dwell-btn px-3 py-2 sm:py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition';
         }
       });
-      document.getElementById('auto-hint-sec-label').textContent = `(>${sec}秒/打錯)`;
+      document.getElementById('auto-hint-sec-label').textContent = `(>${sec}秒開啟)`;
       updateMobileSettingsSummary();
+      updateCurrentHint(false);
       if (!silent) {
-        showToast(`卡關停留時間已設為 ${sec} 秒（超過 ${sec} 秒將拉高權重並自動提示）`);
+        showToast(`自動提示時間已設為 ${sec} 秒（停留超過 ${sec} 秒自動顯示拆碼）`);
         if (session.started && !session.paused && !session.finished) {
           startStuckTimer();
         }
@@ -1776,11 +1952,14 @@
       session.finished = false;
       session.elapsedPracticeSec = 0;
       session.completedCount = 0;
+      session.completedCodes = 0;
       session.errorCount = 0;
+      session.lastCommitAt = 0;
       session.sessionCharLog = {};
 
       document.getElementById('pause-overlay').classList.add('hidden');
       document.getElementById('btn-pause').textContent = '⏸️ 暫停';
+      hideLastErrorBar();
       inputEl.value = '';
       clearBtn.classList.add('hidden');
 
@@ -1794,7 +1973,7 @@
 
     function finishSession(isManual) {
       if (session.finished) return;
-      if (isManual && session.completedCount === 0 && session.elapsedPracticeSec < 3) {
+      if (isManual && session.completedCount === 0 && session.errorCount === 0 && session.elapsedPracticeSec < 3) {
         showToast('你還沒開始打字喔！先打幾個字再結算吧。', 'amber');
         return;
       }
@@ -1805,7 +1984,9 @@
       inputEl.blur();
 
       const actualSec = Math.max(session.elapsedPracticeSec, 1);
-      const cpm = Math.round(session.completedCount / (actualSec / 60));
+      const mins = actualSec / 60;
+      const cpm = Math.round(session.completedCount / mins);
+      const kpm = Math.round(session.completedCodes / mins);
       const totalAttempts = session.completedCount + session.errorCount;
       const acc = totalAttempts > 0 ? Math.round((session.completedCount / totalAttempts) * 100) : 100;
 
@@ -1832,6 +2013,7 @@
         chars: session.completedCount,
         errors: session.errorCount,
         cpm,
+        kpm,
         acc
       });
       if (store.sessions.length > 200) store.sessions.length = 200;
@@ -1839,6 +2021,7 @@
 
       document.getElementById('modal-pb-badge').classList.toggle('hidden', !isNewPB);
       document.getElementById('sum-cpm').textContent = cpm;
+      document.getElementById('sum-kpm').textContent = `${kpm} 碼/分`;
       document.getElementById('sum-acc').textContent = `${acc}%`;
       document.getElementById('sum-chars').textContent = session.completedCount;
       document.getElementById('sum-dur').textContent = formatTime(actualSec);
@@ -2072,6 +2255,7 @@
 
       const practiced = allStats.filter(x => x.practiced || x.errors > 0);
       practiced.sort((a, b) => {
+        if (sortBy === 'timePerCode') return b.avgTimePerCode - a.avgTimePerCode;
         if (sortBy === 'time') return b.avgTime - a.avgTime;
         if (sortBy === 'errRate') return b.errRate - a.errRate || b.errors - a.errors;
         if (sortBy === 'freq') return b.count - a.count;
@@ -2088,13 +2272,16 @@
           return `
             <tr class="hover:bg-slate-50">
               <td class="py-2.5 px-3 font-black text-slate-400">#${idx + 1}</td>
-              <td class="py-2.5 px-3 text-xl font-black text-slate-800">${item.ch}</td>
+              <td class="py-2.5 px-3 text-xl font-black ${item.level === 'error' ? 'text-rose-600' : 'text-slate-800'}">${item.ch}</td>
               <td class="py-2.5 px-3">
                 <span class="font-bold text-indigo-700 mr-1.5">${cj.radicals}</span>
                 <span class="text-xs font-mono bg-slate-100 px-1.5 py-0.5 rounded text-slate-600">${cj.keys}</span>
               </td>
               <td class="py-2.5 px-3 font-bold text-slate-700">${item.count} 次</td>
-              <td class="py-2.5 px-3 font-bold ${item.avgTime >= session.dwellTime ? 'text-rose-600' : 'text-slate-700'}">${item.practiced ? item.avgTime.toFixed(2) + ' 秒' : '--'}</td>
+              <td class="py-2.5 px-3 text-xs">
+                <span class="font-bold ${item.avgTime >= MASTERED_SEC_THRESHOLD ? 'text-slate-700' : 'text-blue-600'}">${item.practiced ? item.avgTime.toFixed(2) + '秒' : '--'}</span>
+                <span class="text-slate-400 block">${item.practiced ? item.avgTimePerCode.toFixed(2) + '秒/碼' : ''}</span>
+              </td>
               <td class="py-2.5 px-3 text-xs">
                 <span class="font-bold ${item.errors > 0 ? 'text-rose-600' : 'text-slate-500'}">${item.errors} 次</span>
                 <span class="text-slate-400">(${errPct}%)</span>
@@ -2143,15 +2330,15 @@
       const startIdx = currentHeatmapChunk * 1000;
       const listToRender = search ? CHAR_LIST : CHAR_LIST.slice(startIdx, startIdx + 1000);
 
-      let cntUn = 0, cntRed = 0, cntYel = 0, cntGrn = 0;
+      let cntUn = 0, cntErr = 0, cntNorm = 0, cntMast = 0;
       const frag = document.createDocumentFragment();
 
       listToRender.forEach(ch => {
         const st = getCharStat(ch);
         if (st.level === 'unpracticed') cntUn++;
-        else if (st.level === 'red') cntRed++;
-        else if (st.level === 'yellow') cntYel++;
-        else cntGrn++;
+        else if (st.level === 'error') cntErr++;
+        else if (st.level === 'normal') cntNorm++;
+        else cntMast++;
 
         if (currentHeatmapFilter !== 'all' && st.level !== currentHeatmapFilter) return;
 
@@ -2164,9 +2351,9 @@
         cell.textContent = ch;
         cell.className = 'heat-cell ';
         if (st.level === 'unpracticed') cell.className += 'bg-slate-100 text-slate-500';
-        else if (st.level === 'red') cell.className += 'bg-red-500 text-white';
-        else if (st.level === 'yellow') cell.className += 'bg-amber-400 text-slate-900';
-        else cell.className += 'bg-emerald-500 text-white';
+        else if (st.level === 'error') cell.className += 'bg-red-500 text-white';
+        else if (st.level === 'normal') cell.className += 'bg-emerald-500 text-white';
+        else cell.className += 'bg-blue-600 text-white';
 
         cell.addEventListener('mouseenter', () => inspectChar(ch, cell));
         cell.addEventListener('click', () => inspectChar(ch, cell));
@@ -2175,9 +2362,9 @@
 
       grid.appendChild(frag);
       document.getElementById('cnt-unpracticed').textContent = cntUn;
-      document.getElementById('cnt-red').textContent = cntRed;
-      document.getElementById('cnt-yellow').textContent = cntYel;
-      document.getElementById('cnt-green').textContent = cntGrn;
+      document.getElementById('cnt-error').textContent = cntErr;
+      document.getElementById('cnt-normal').textContent = cntNorm;
+      document.getElementById('cnt-mastered').textContent = cntMast;
     }
 
     function inspectChar(ch, cellEl) {
@@ -2196,22 +2383,23 @@
       const statusEl = document.getElementById('insp-status');
       if (st.level === 'unpracticed') {
         statusEl.className = 'text-xs font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-600';
-        statusEl.textContent = `⬜ 尚未練習 (字頻 #${cj.rank})`;
-      } else if (st.level === 'red') {
+        statusEl.textContent = `⬜ 未練習 (字頻 #${cj.rank})`;
+      } else if (st.level === 'error') {
         statusEl.className = 'text-xs font-bold px-2 py-0.5 rounded-full bg-red-100 text-red-700';
-        statusEl.textContent = `🟥 卡關慢字 (字頻 #${cj.rank})`;
-      } else if (st.level === 'yellow') {
-        statusEl.className = 'text-xs font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700';
-        statusEl.textContent = `🟨 普通熟練 (字頻 #${cj.rank})`;
-      } else {
+        statusEl.textContent = `🟥 錯字 (字頻 #${cj.rank})`;
+      } else if (st.level === 'normal') {
         statusEl.className = 'text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700';
-        statusEl.textContent = `🟩 神速熟練 (字頻 #${cj.rank})`;
+        statusEl.textContent = `🟩 普通 (字頻 #${cj.rank})`;
+      } else {
+        statusEl.className = 'text-xs font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700';
+        statusEl.textContent = `🟦 熟練 <1.2s (字頻 #${cj.rank})`;
       }
 
-      const avgStr = st.practiced ? st.avgTime.toFixed(2) : '--';
+      const avgStr = st.practiced ? `${st.avgTime.toFixed(2)}秒 (${st.avgTimePerCode.toFixed(2)}秒/碼)` : '--';
       const errPct = Math.round(st.errRate * 100);
+      const wStr = st.level === 'unpracticed' ? 'MAX (優先)' : `${st.weight.toFixed(1)}x`;
       document.getElementById('insp-metrics').textContent =
-        `練習次數：${st.count} 次 · 平均耗時：${avgStr} 秒 · 錯誤次數：${st.errors} 次 (${errPct}%) · 推播權重：${st.weight.toFixed(1)}x`;
+        `練習：${st.count} 次 (今日 ${st.todayCount} 次) · 耗時：${avgStr} · 錯 ${st.errors} 次 (${errPct}%) · 權重：${wStr}`;
     }
 
     function startBossTrainingFromAnalysis() {
