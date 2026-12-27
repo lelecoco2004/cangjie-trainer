@@ -395,6 +395,7 @@
             <input
               id="typing-input"
               type="text"
+              translate="no"
               autocomplete="off"
               autocorrect="off"
               autocapitalize="off"
@@ -774,6 +775,7 @@
       o: '人', p: '心', q: '手', r: '口', s: '尸', t: '廿', u: '山',
       v: '女', w: '田', x: '難', y: '卜', z: '重'
     };
+    const CJ_RADICAL_SET = new Set(Object.values(CJ_KEY_MAP));
 
     // 高頻繁體中文字表（依使用頻率由高到低排列，程式啟動時自動去重並建立 1-3000 索引）
     const RAW_FREQ_CHUNKS = [
@@ -1200,6 +1202,9 @@
       isComposing: false,
       lastCommitAt: 0,
       lastCommittedText: '',
+      lastKeyCode: '',
+      lastKeyAt: 0,
+      lastKeyIsIME: false,
       sessionSeenChars: new Set(),
       freqDeck: [],
       freqCursor: 0
@@ -1569,17 +1574,66 @@
       startStuckTimer();
     }
 
+    /**
+     * Windows 倉頡字根防外洩守門員：
+     * 防止 Windows TSF / 舊版倉頡在剛按下 A-Z 字根鍵（尚未按空白鍵/選字鍵上字）時，
+     * 提前透過 input 或異常 compositionend 將字根（如「竹」「竹日」）誤判為錯字。
+     */
+    function isCangjieRadicalLeak(text) {
+      const dt = Date.now() - session.lastKeyAt;
+      if (dt > 180) return false;
+      const code = session.lastKeyCode;
+      if (!/^Key[A-Z]$/.test(code)) return false;
+
+      const letter = code.slice(3).toLowerCase();
+      const expectedRadical = CJ_KEY_MAP[letter];
+      if (!expectedRadical) return false;
+
+      const cleaned = String(text || '').replace(/[\s\u3000]+/g, '');
+      if (!cleaned) return false;
+
+      const chars = Array.from(cleaned);
+      const allRadicals = chars.length <= 5 && chars.every(ch => CJ_RADICAL_SET.has(ch));
+      return allRadicals && chars[chars.length - 1] === expectedRadical;
+    }
+
+    /**
+     * 非同步安全清空已判定的字元：
+     * 絕不在 compositionend / input 同步改寫 inputEl.value，避免破壞 Windows TSF 輸入法組字狀態。
+     */
+    function scheduleClearInput(committedText) {
+      const targetText = String(committedText || '');
+      setTimeout(() => {
+        if (session.isComposing) return;
+        const val = inputEl.value;
+        if (!val) {
+          clearBtn.classList.add('hidden');
+          return;
+        }
+        if (targetText && val.startsWith(targetText)) {
+          inputEl.value = val.slice(targetText.length);
+        } else if (val.trim() === targetText.trim()) {
+          inputEl.value = '';
+        } else if (!Array.from(val.replace(/[\s\u3000]+/g, '')).every(ch => CJ_RADICAL_SET.has(ch))) {
+          inputEl.value = '';
+        }
+        clearBtn.classList.toggle('hidden', inputEl.value.length === 0);
+      }, 0);
+    }
+
     function evaluateInput(forcedText) {
       if (session.finished || session.paused || session.isComposing) return;
       const rawVal = typeof forcedText === 'string' ? forcedText : inputEl.value;
       const cleaned = rawVal.replace(/[\s\u3000]+/g, '');
       if (!cleaned) {
-        inputEl.value = '';
-        clearBtn.classList.add('hidden');
+        scheduleClearInput(rawVal);
         return;
       }
 
-      // 僅對實際上字的中文字元判定，完全忽略英數、倉頡字根殘留與標點
+      // 攔截 Windows 倉頡尚未按空白鍵上字時漏出的單純字根序列
+      if (isCangjieRadicalLeak(cleaned)) return;
+
+      // 僅對實際上字的中文字元判定，完全忽略英數、標點與空白
       const cjkChars = cleaned.match(CJK_REGEX);
       if (!cjkChars || cjkChars.length === 0) return;
 
@@ -1614,8 +1668,7 @@
         advanceToNextChar();
       }
 
-      inputEl.value = '';
-      clearBtn.classList.add('hidden');
+      scheduleClearInput(rawVal);
     }
 
     function skipCurrentChar() {
@@ -1646,7 +1699,22 @@
       }
     }
 
-    // IME 輸入法事件監聽（防止 Safari / 手機連發重複判定）
+    // 追蹤實體鍵盤按鍵（區分 A-Z 字根鍵 vs Space/Enter/選字鍵），並於滑鼠點擊選字時重置
+    inputEl.addEventListener('keydown', (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) {
+        session.lastKeyCode = '';
+        return;
+      }
+      session.lastKeyCode = e.code || '';
+      session.lastKeyAt = Date.now();
+      session.lastKeyIsIME = Boolean(e.isComposing || e.key === 'Process' || e.keyCode === 229);
+    });
+
+    document.addEventListener('pointerdown', () => {
+      session.lastKeyCode = '';
+    });
+
+    // IME 輸入法事件監聽（全面相容 Windows 微軟倉頡 TSF、舊版倉頡、Mac 與手機平板）
     inputEl.addEventListener('compositionstart', () => {
       session.isComposing = true;
       imeBadge.classList.remove('hidden');
@@ -1655,37 +1723,56 @@
       }
     });
 
+    inputEl.addEventListener('compositionupdate', () => {
+      if (!session.isComposing) {
+        session.isComposing = true;
+        imeBadge.classList.remove('hidden');
+      }
+    });
+
     inputEl.addEventListener('compositionend', (e) => {
       session.isComposing = false;
       imeBadge.classList.add('hidden');
-      const committed = (e && typeof e.data === 'string' && e.data.length > 0) ? e.data : inputEl.value;
+      // 若 e.data 為空代表取消組字（如按 Esc / Backspace），絕不回退讀取殘留字根
+      const committed = (e && typeof e.data === 'string') ? e.data : '';
+      if (!committed) return;
+      if (isCangjieRadicalLeak(committed)) return;
       evaluateInput(committed);
-      setTimeout(() => {
-        if (!session.isComposing && inputEl.value && inputEl.value === committed) {
-          inputEl.value = '';
-          clearBtn.classList.add('hidden');
-        }
-      }, 0);
     });
 
     inputEl.addEventListener('input', (e) => {
       clearBtn.classList.toggle('hidden', inputEl.value.length === 0);
       if (session.finished || session.paused || session.queue.length === 0) {
-        inputEl.value = '';
-        clearBtn.classList.add('hidden');
-        return;
-      }
-      if (!session.started && inputEl.value.length > 0) {
-        startSessionTimer();
-      }
-      if (session.isComposing || (e && e.isComposing)) return;
-      if (Date.now() - session.lastCommitAt < 60) {
-        if (inputEl.value === session.lastCommittedText) {
+        if (!session.isComposing) {
           inputEl.value = '';
           clearBtn.classList.add('hidden');
         }
         return;
       }
+      if (!session.started && inputEl.value.length > 0) {
+        startSessionTimer();
+      }
+
+      const inputType = (e && e.inputType) ? e.inputType : '';
+      // 嚴格排除組字中與刪除鍵（Backspace/Delete）觸發的 input 事件
+      if (
+        session.isComposing ||
+        (e && e.isComposing) ||
+        inputType === 'insertCompositionText' ||
+        inputType === 'deleteCompositionText' ||
+        inputType.startsWith('delete')
+      ) {
+        return;
+      }
+
+      if (Date.now() - session.lastCommitAt < 120) {
+        if (inputEl.value.trim() === session.lastCommittedText.trim()) {
+          scheduleClearInput(inputEl.value);
+        }
+        return;
+      }
+
+      if (isCangjieRadicalLeak(inputEl.value)) return;
       evaluateInput(inputEl.value);
     });
 
@@ -1792,14 +1879,19 @@
       session.completedCodes = 0;
       session.errorCount = 0;
       session.charStartMs = null;
+      session.isComposing = false;
       session.lastCommitAt = 0;
       session.lastCommittedText = '';
+      session.lastKeyCode = '';
+      session.lastKeyAt = 0;
+      session.lastKeyIsIME = false;
       session.sessionSeenChars = new Set();
       session.freqDeck = [];
       session.freqCursor = 0;
 
       inputEl.disabled = false;
       inputEl.value = '';
+      imeBadge.classList.add('hidden');
       clearBtn.classList.add('hidden');
       const pauseBtn = document.getElementById('btn-pause');
       if (pauseBtn) pauseBtn.textContent = '⏸️ 暫停';
