@@ -652,6 +652,14 @@
         </div>
       </div>
 
+      <!-- 本回合 GitHub 自動同步狀態條 -->
+      <div id="modal-cloud-sync-bar" class="rounded-2xl px-3.5 py-2.5 text-xs font-bold flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 text-slate-600">
+        <span id="modal-cloud-sync-text" class="truncate">☁️ 檢查雲端同步狀態中...</span>
+        <button id="modal-cloud-action-btn" onclick="handleModalCloudAction()" class="hidden shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-white border border-slate-200 text-blue-600 hover:bg-blue-50 transition">
+          重試
+        </button>
+      </div>
+
       <div class="grid grid-cols-2 gap-2 pt-2">
         <button onclick="closeSummaryModal(); switchTab('dashboard');" class="py-3 rounded-2xl text-sm font-bold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">
           📊 看進步圖表
@@ -678,6 +686,7 @@
         <p>1. 點此一鍵建立專屬 Token：<a href="https://github.com/settings/tokens/new?description=CangjieTrainerSync&scopes=gist" target="_blank" rel="noopener" class="underline font-extrabold text-blue-700">前往 GitHub 建立 gist Token ↗</a>（期限選 <b>No expiration</b>，只勾 <b>gist</b>）。</p>
         <p>2. 貼上產生的 <code class="bg-white px-1 rounded">ghp_...</code> 金鑰並按「儲存並同步」。</p>
         <p>3. 換到 iPad / 手機時，<b>只要貼上同一組 Token（Gist ID 留空）</b>就會自動抓回同一份雲端進度！</p>
+        <p>4. <b>已設定金鑰後，每打完一回合（倒數結束或按結算）會自動同步到 GitHub 雲端</b>，切換裝置也能即時接續進度。</p>
       </div>
 
       <div class="space-y-3">
@@ -1088,103 +1097,133 @@
     }
 
     let store = loadStoreFromLocal();
+    let localSaveTimer = null;
+    let localSaveDirty = false;
 
-    function saveStore(immediateCloud = false) {
-      store.updatedAt = Date.now();
+    function flushLocalSave() {
+      clearTimeout(localSaveTimer);
+      localSaveTimer = null;
+      if (!localSaveDirty) return;
+      localSaveDirty = false;
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
       } catch (err) {
         console.warn('儲存進度失敗：', err);
       }
-      scheduleCloudPush(immediateCloud);
-    }
-
-    // =========================================================================
-    // 3. 單字統計、四色分類、每碼耗時權重演算法
-    // =========================================================================
-    function getCharPracticeCount(ch) {
-      const raw = store.chars && store.chars[ch];
-      if (!raw) return 0;
-      return (Number(raw.count) || 0) + (Number(raw.errors) || 0);
-    }
-
-    function getCharTodayCount(ch) {
-      const raw = store.chars && store.chars[ch];
-      if (!raw || raw.lastDate !== getTodayKey()) return 0;
-      return Number(raw.todayCount) || 0;
     }
 
     /**
-     * 計算單字完整統計（含四色分類、單字耗時、每碼耗時、碼/分、權重）
+     * 儲存進度：打字過程中預設以 400ms 防抖寫入 localStorage，
+     * 避免每打一字就阻塞主執行緒干擾 Windows TSF 組字狀態。
      */
-    function getCharStats(ch) {
-      const rec = store.chars[ch];
-      const cj = getCangjieInfo(ch);
-      const codeLen = cj.codeLen;
-
-      if (!rec || ((Number(rec.count) || 0) === 0 && (Number(rec.errors) || 0) === 0)) {
-        return {
-          level: 'unpracticed',
-          count: 0,
-          errors: 0,
-          practiceCount: 0,
-          avgSec: 0,
-          secPerCode: 0,
-          kpm: 0,
-          weight: 9999 // 未練新字最高權重
-        };
-      }
-
-      const count = Number(rec.count) || 0;
-      const errors = Number(rec.errors) || 0;
-      const practiceCount = count + errors;
-      const avgSec = count > 0 ? (Number(rec.totalTime) || 0) / count : 6.0;
-      const secPerCode = avgSec / codeLen;
-      const kpm = secPerCode > 0.05 ? Math.round(60 / secPerCode) : 0;
-      const errPenalty = Math.max(0, Number(rec.errPenalty) || 0);
-
-      // 四色分類規則：
-      // 1. 最近一次打錯 -> 錯字（紅）
-      // 2. 打對過且單字平均耗時 < 1.2 秒 -> 熟練（藍）
-      // 3. 打對過且單字平均耗時 >= 1.2 秒 -> 普通（綠）
-      let level = 'normal';
-      if (rec.lastResult === 'error') {
-        level = 'error';
-      } else if (count > 0 && avgSec < 1.2) {
-        level = 'mastered';
+    function saveStore(immediateCloud = false, skipCloudSchedule = false, immediateLocal = true) {
+      store.updatedAt = Date.now();
+      localSaveDirty = true;
+      if (immediateLocal || immediateCloud) {
+        flushLocalSave();
       } else {
-        level = 'normal';
+        clearTimeout(localSaveTimer);
+        localSaveTimer = setTimeout(flushLocalSave, 400);
       }
-
-      // 權重計算：以「每碼平均耗時（secPerCode）」+ 錯字懲罰（errPenalty）為主，對多碼字完全公平
-      const weight = Number(((secPerCode * 3.5) + errPenalty + (level === 'error' ? 6 : 0)).toFixed(2));
-
-      return {
-        level,
-        count,
-        errors,
-        practiceCount,
-        avgSec,
-        secPerCode,
-        kpm,
-        weight
-      };
+      if (!skipCloudSchedule) {
+        scheduleCloudPush(immediateCloud);
+      }
     }
 
+    // =========================================================================
+    // 3. 單字統計、四色分類、每碼耗時權重與 Top 100 魔王榜演算法
+    // =========================================================================
     function getCharListByScope(scope) {
       if (scope === '1000') return ALL_CHARS.slice(0, 1000);
       if (scope === '2000') return ALL_CHARS.slice(1000, 3000);
       return ALL_CHARS.slice(0, 3000);
     }
 
+    function getCharPracticeCount(ch) {
+      const rec = store.chars[ch];
+      if (!rec) return 0;
+      return (Number(rec.count) || 0) + (Number(rec.errors) || 0);
+    }
+
+    function getCharStats(ch) {
+      const rec = store.chars[ch];
+      const cj = getCangjieInfo(ch);
+      const codeLen = Math.max(1, cj.codeLen || 1);
+      const today = getTodayKey();
+
+      if (!rec || ((Number(rec.count) || 0) === 0 && (Number(rec.errors) || 0) === 0)) {
+        return {
+          count: 0,
+          errors: 0,
+          practiceCount: 0,
+          avgSec: 0,
+          secPerCode: 0,
+          kpm: 0,
+          weight: 999,
+          level: 'unpracticed',
+          todayCount: 0
+        };
+      }
+
+      const count = Number(rec.count) || 0;
+      const errors = Number(rec.errors) || 0;
+      const practiceCount = count + errors;
+      const totalTime = Number(rec.totalTime) || 0;
+      const avgSec = count > 0 ? totalTime / count : 5.0;
+      const secPerCode = avgSec / codeLen;
+      const kpm = secPerCode > 0 ? Math.round(60 / secPerCode) : 0;
+      const errPenalty = Number(rec.errPenalty) || 0;
+      const todayCount = rec.lastDate === today ? (Number(rec.todayCount) || 0) : 0;
+
+      // 四色熟練度分類：未練 / 錯字（最近打錯）/ 熟練（單字平均 < 1.2 秒）/ 普通
+      let level = 'normal';
+      if (rec.lastResult === 'error') {
+        level = 'error';
+      } else if (count > 0 && avgSec < 1.2) {
+        level = 'mastered';
+      }
+
+      // 權重：改以「每碼耗時」為基準，長碼字不會失真
+      const speedWeight = Math.min(secPerCode, 6.0) * 4.0;
+      const recentErrBoost = rec.lastResult === 'error' ? 5.0 : 0;
+      const weight = Math.round((speedWeight + errPenalty + recentErrBoost) * 10) / 10;
+
+      return {
+        count,
+        errors,
+        practiceCount,
+        avgSec,
+        secPerCode,
+        kpm,
+        weight,
+        level,
+        todayCount
+      };
+    }
+
+    function getBossTop100List(pool) {
+      const targetPool = Array.isArray(pool) && pool.length > 0 ? pool : ALL_CHARS;
+      const list = [];
+      for (let i = 0; i < targetPool.length; i++) {
+        const ch = targetPool[i];
+        const st = getCharStats(ch);
+        if (st.practiceCount > 0) {
+          list.push({ ch, st, rank: CHAR_RANK_MAP.get(ch) || (i + 1) });
+        }
+      }
+      list.sort((a, b) => (b.st.weight - a.st.weight) || (a.st.kpm - b.st.kpm) || (a.rank - b.rank));
+      return list.slice(0, 100);
+    }
+
     // =========================================================================
-    // 4. 抽題引擎（智慧權重 / 字頻練習 / Top 100 魔王特訓）
+    // 4. 練習回合狀態與智慧抽題引擎（智慧權重 / 字頻練習 / 魔王特訓）
     // =========================================================================
     const session = {
       scope: '1000',
-      mode: 'smart', // 'smart' | 'new' (字頻練習) | 'boss'
+      mode: 'smart',
       durationSec: 600,
       remainingSec: 600,
+      elapsedPracticeSec: 0,
       dwellTime: 7,
       showHintAlways: false,
       started: false,
@@ -1192,14 +1231,16 @@
       finished: false,
       timerId: null,
       stuckTimerId: null,
-      elapsedPracticeSec: 0,
-      queue: [],          // [{ ch, status: 'pending'|'correct'|'wrong', isRetry: boolean }]
+      idleClearTimer: null,
+      queue: [],
       currentIndex: 0,
       completedCount: 0,
       completedCodes: 0,
       errorCount: 0,
       charStartMs: null,
       isComposing: false,
+      composingText: '',
+      consumedText: '',
       lastCommitAt: 0,
       lastCommittedText: '',
       lastKeyCode: '',
@@ -1210,138 +1251,123 @@
       freqCursor: 0
     };
 
-    /**
-     * 取得目前 Top 100 魔王字（已練過中權重最高的前 100 字）
-     */
-    function getBossTop100List(scopeList) {
-      const practiced = [];
-      for (let i = 0; i < scopeList.length; i++) {
-        const ch = scopeList[i];
-        const st = getCharStats(ch);
-        if (st.level !== 'unpracticed') {
-          practiced.push({ ch, st, rank: i + 1 });
-        }
+    function buildFreqDeck(pool) {
+      const items = pool.map((ch, idx) => ({
+        ch,
+        cnt: getCharPracticeCount(ch),
+        rank: CHAR_RANK_MAP.get(ch) || (idx + 1)
+      }));
+      // 沒練過 (0次) 最先出現；接著依累計練習次數由少到多，同次數內依字頻排序
+      items.sort((a, b) => (a.cnt - b.cnt) || (a.rank - b.rank));
+      return items.map(x => x.ch);
+    }
+
+    function pickWeightedCandidate(candidates, prevChar) {
+      if (!candidates || candidates.length === 0) return null;
+      const filtered = candidates.length > 1 && prevChar
+        ? candidates.filter(c => c.ch !== prevChar)
+        : candidates;
+      const list = filtered.length > 0 ? filtered : candidates;
+
+      // 從權重前段做微幅加權抽樣，兼顧弱點強化與自然手感
+      const topSlice = list.slice(0, Math.min(list.length, 18));
+      let totalW = 0;
+      for (let i = 0; i < topSlice.length; i++) {
+        totalW += Math.max(1, topSlice[i].weight || 1);
       }
-      practiced.sort((a, b) => (b.st.weight - a.st.weight) || (a.st.kpm - b.st.kpm) || (a.rank - b.rank));
-      return practiced.slice(0, 100);
+      let r = Math.random() * totalW;
+      for (let i = 0; i < topSlice.length; i++) {
+        r -= Math.max(1, topSlice[i].weight || 1);
+        if (r <= 0) return topSlice[i].ch;
+      }
+      return topSlice[0].ch;
     }
 
-    /**
-     * 字頻練習題庫排序：0次新字永遠最先，再依跨模式累計練習次數由少到多，同次數內依字頻排序
-     */
-    function buildFreqDeck(scope) {
-      const pool = getCharListByScope(scope);
-      return pool
-        .map((ch, rankIdx) => ({ ch, rankIdx, count: getCharPracticeCount(ch) }))
-        .sort((a, b) => (a.count - b.count) || (a.rankIdx - b.rankIdx))
-        .map(item => item.ch);
-    }
-
-    function pickNextSmartOrBossChars(countNeeded) {
+    function pickNextChar() {
       const pool = getCharListByScope(session.scope);
-      const picked = [];
+      if (pool.length === 0) return '的';
+      const prevChar = session.queue.length > 0 ? session.queue[session.queue.length - 1].ch : '';
 
-      if (session.mode === 'boss') {
-        const bossList = getBossTop100List(pool);
-        const source = bossList.length > 0 ? bossList.map(x => x.ch) : pool.slice(0, 100);
-
-        // 先挑本局尚未出過且今日未滿2次（錯字不受2次限制）
-        const freshToday = source.filter(ch => {
-          if (session.sessionSeenChars.has(ch)) return false;
-          const st = getCharStats(ch);
-          return st.level === 'error' || getCharTodayCount(ch) < 2;
-        });
-
-        // 放寬今日2次限制（仍避開本局重複）
-        const freshSession = source.filter(ch => !session.sessionSeenChars.has(ch));
-
-        let candidates = freshToday.length > 0 ? freshToday : freshSession;
-        for (let i = 0; i < countNeeded; i++) {
-          if (candidates.length === 0) {
-            // 若前 100 字本局全輪過一輪，清空本局已見紀錄開始下一輪
-            session.sessionSeenChars.clear();
-            candidates = source.slice();
-          }
-          // 偏向權重高的前段做微隨機，兼顧專攻與變化
-          const topSpan = Math.min(candidates.length, 12);
-          const pickIdx = Math.floor(Math.random() * topSpan);
-          const ch = candidates.splice(pickIdx, 1)[0];
-          session.sessionSeenChars.add(ch);
-          picked.push({ ch, status: 'pending', isRetry: false });
+      // 1. 字頻練習模式：0 次新字最優先，接著依次數由少到多純順打
+      if (session.mode === 'new') {
+        if (session.freqCursor >= session.freqDeck.length) {
+          session.freqDeck = buildFreqDeck(pool);
+          session.freqCursor = 0;
         }
-        return picked;
+        const ch = session.freqDeck[session.freqCursor++] || pool[0];
+        session.sessionSeenChars.add(ch);
+        return ch;
       }
 
-      // === 智慧權重模式 ===
-      // 1. 未練新字永遠最高優先（依高頻到低頻）
-      const unpracticed = [];
-      const eligibleOld = [];
-      const relaxedOld = [];
+      // 2. 魔王特訓模式：鎖定前 100 名高權重弱點字
+      if (session.mode === 'boss') {
+        const bossTop = getBossTop100List(pool);
+        const bossPool = bossTop.length >= 5
+          ? bossTop.map(x => ({ ch: x.ch, st: x.st, weight: x.st.weight }))
+          : pool.slice(0, 100).map(ch => {
+              const st = getCharStats(ch);
+              return { ch, st, weight: st.weight };
+            });
 
+        let cands = bossPool.filter(x => !session.sessionSeenChars.has(x.ch) && (x.st.todayCount < 2 || x.st.level === 'error'));
+        if (cands.length === 0) {
+          cands = bossPool.filter(x => !session.sessionSeenChars.has(x.ch));
+        }
+        if (cands.length === 0) {
+          cands = bossPool;
+        }
+        const chosen = pickWeightedCandidate(cands, prevChar) || pool[0];
+        session.sessionSeenChars.add(chosen);
+        return chosen;
+      }
+
+      // 3. 智慧權重模式：未練新字最高優先（依字頻），接著出今日 < 2 次且本局未出過的舊字
       for (let i = 0; i < pool.length; i++) {
         const ch = pool[i];
-        if (session.sessionSeenChars.has(ch)) continue;
+        if (!session.sessionSeenChars.has(ch) && getCharPracticeCount(ch) === 0) {
+          session.sessionSeenChars.add(ch);
+          return ch;
+        }
+      }
+
+      const tier1 = []; // 本局未出過，且今日未滿 2 次（或為錯字）
+      const tier2 = []; // 本局未出過（放寬今日 2 次上限）
+      const tier3 = []; // 全範圍保底
+      for (let i = 0; i < pool.length; i++) {
+        const ch = pool[i];
         const st = getCharStats(ch);
-        if (st.level === 'unpracticed') {
-          unpracticed.push(ch);
-        } else {
-          const todayCnt = getCharTodayCount(ch);
-          if (st.level === 'error' || todayCnt < 2) {
-            eligibleOld.push({ ch, weight: st.weight, rank: i });
-          } else {
-            relaxedOld.push({ ch, weight: st.weight, rank: i });
-          }
+        const item = { ch, weight: st.weight, rank: i + 1 };
+        const unseen = !session.sessionSeenChars.has(ch);
+        if (unseen && (st.todayCount < 2 || st.level === 'error')) {
+          tier1.push(item);
+        } else if (unseen) {
+          tier2.push(item);
         }
+        tier3.push(item);
       }
 
-      eligibleOld.sort((a, b) => (b.weight - a.weight) || (a.rank - b.rank));
-      relaxedOld.sort((a, b) => (b.weight - a.weight) || (a.rank - b.rank));
-
-      let uIdx = 0;
-      let eIdx = 0;
-      let rIdx = 0;
-
-      for (let i = 0; i < countNeeded; i++) {
-        let ch = null;
-        if (uIdx < unpracticed.length) {
-          ch = unpracticed[uIdx++];
-        } else if (eIdx < eligibleOld.length) {
-          ch = eligibleOld[eIdx++].ch;
-        } else if (rIdx < relaxedOld.length) {
-          ch = relaxedOld[rIdx++].ch;
-        } else {
-          // 該範圍全字庫在本局都打完一輪 -> 放寬本局重複繼續出題
-          session.sessionSeenChars.clear();
-          ch = pool[Math.floor(Math.random() * pool.length)];
-        }
-        session.sessionSeenChars.add(ch);
-        picked.push({ ch, status: 'pending', isRetry: false });
+      const sortDesc = (a, b) => (b.weight - a.weight) || (a.rank - b.rank);
+      let chosen = null;
+      if (tier1.length > 0) {
+        tier1.sort(sortDesc);
+        chosen = pickWeightedCandidate(tier1, prevChar);
+      } else if (tier2.length > 0) {
+        tier2.sort(sortDesc);
+        chosen = pickWeightedCandidate(tier2, prevChar);
+      } else {
+        tier3.sort(sortDesc);
+        chosen = pickWeightedCandidate(tier3, prevChar);
       }
-      return picked;
+
+      const finalCh = chosen || pool[0];
+      session.sessionSeenChars.add(finalCh);
+      return finalCh;
     }
 
     function ensureQueueBuffer(minAhead = 60) {
-      if (session.mode === 'new') {
-        if (!Array.isArray(session.freqDeck) || session.freqDeck.length === 0) {
-          session.freqDeck = buildFreqDeck(session.scope);
-          session.freqCursor = 0;
-        }
-        const targetLen = session.currentIndex + minAhead;
-        while (session.queue.length < targetLen && session.freqDeck.length > 0) {
-          if (session.freqCursor >= session.freqDeck.length) {
-            session.freqDeck = buildFreqDeck(session.scope);
-            session.freqCursor = 0;
-          }
-          const ch = session.freqDeck[session.freqCursor++];
-          session.queue.push({ ch, status: 'pending', isRetry: false });
-        }
-        return;
-      }
-
-      const ahead = session.queue.length - session.currentIndex;
-      if (ahead < minAhead) {
-        const more = pickNextSmartOrBossChars(minAhead - ahead + 20);
-        session.queue.push(...more);
+      while (session.queue.length - session.currentIndex < minAhead) {
+        const ch = pickNextChar();
+        session.queue.push({ ch, status: 'pending', isRetry: false });
       }
     }
 
@@ -1544,7 +1570,8 @@
         rec.errPenalty = Math.min(40, (Number(rec.errPenalty) || 0) + 4.0); // 打錯上升 +4.0
         rec.lastResult = 'error';
       }
-      saveStore(false);
+      // 採防抖寫入本機，避免每打一字就阻塞主執行緒影響 Windows IME 組字
+      saveStore(false, false, false);
     }
 
     function showLastWrongBanner(ch) {
@@ -1598,40 +1625,32 @@
     }
 
     /**
-     * 非同步安全清空已判定的字元：
-     * 絕不在 compositionend / input 同步改寫 inputEl.value，避免破壞 Windows TSF 輸入法組字狀態。
+     * 安全延遲自動清空輸入框：
+     * 【關鍵修正】絕不在連續打字期間改寫 inputEl.value，
+     * 避免破壞 Windows 微軟倉頡 (TSF) 組字狀態而觸發「打第一碼自動送出空白鍵」的 Bug。
+     * 僅在完全停止按鍵超過 1.8 秒且未組字時才靜默清空。
      */
-    function scheduleClearInput(committedText) {
-      const targetText = String(committedText || '');
-      setTimeout(() => {
+    function scheduleSafeIdleClear() {
+      clearTimeout(session.idleClearTimer);
+      if (!inputEl.value) return;
+      session.idleClearTimer = setTimeout(() => {
         if (session.isComposing) return;
-        const val = inputEl.value;
-        if (!val) {
-          clearBtn.classList.add('hidden');
+        if (Date.now() - session.lastKeyAt < 1600) {
+          scheduleSafeIdleClear();
           return;
         }
-        if (targetText && val.startsWith(targetText)) {
-          inputEl.value = val.slice(targetText.length);
-        } else if (val.trim() === targetText.trim()) {
+        if (inputEl.value === session.consumedText && inputEl.value.length > 0) {
           inputEl.value = '';
-        } else if (!Array.from(val.replace(/[\s\u3000]+/g, '')).every(ch => CJ_RADICAL_SET.has(ch))) {
-          inputEl.value = '';
+          session.consumedText = '';
+          clearBtn.classList.add('hidden');
         }
-        clearBtn.classList.toggle('hidden', inputEl.value.length === 0);
-      }, 0);
+      }, 1800);
     }
 
-    function evaluateInput(forcedText) {
-      if (session.finished || session.paused || session.isComposing) return;
-      const rawVal = typeof forcedText === 'string' ? forcedText : inputEl.value;
-      const cleaned = rawVal.replace(/[\s\u3000]+/g, '');
-      if (!cleaned) {
-        scheduleClearInput(rawVal);
-        return;
-      }
-
-      // 攔截 Windows 倉頡尚未按空白鍵上字時漏出的單純字根序列
-      if (isCangjieRadicalLeak(cleaned)) return;
+    function evaluateCommittedText(deltaText) {
+      if (session.finished || session.paused || !deltaText) return;
+      const cleaned = String(deltaText).replace(/[\s\u3000]+/g, '');
+      if (!cleaned) return;
 
       // 僅對實際上字的中文字元判定，完全忽略英數、標點與空白
       const cjkChars = cleaned.match(CJK_REGEX);
@@ -1640,7 +1659,7 @@
       if (!session.started) startSessionTimer();
 
       session.lastCommitAt = Date.now();
-      session.lastCommittedText = rawVal;
+      session.lastCommittedText = deltaText;
 
       // 支援一次貼上或連打多字，逐字嚴謹核對
       for (let i = 0; i < cjkChars.length; i++) {
@@ -1667,8 +1686,6 @@
         }
         advanceToNextChar();
       }
-
-      scheduleClearInput(rawVal);
     }
 
     function skipCurrentChar() {
@@ -1688,8 +1705,12 @@
     }
 
     function clearTypingInput() {
+      clearTimeout(session.idleClearTimer);
       inputEl.value = '';
+      session.consumedText = '';
+      session.composingText = '';
       clearBtn.classList.add('hidden');
+      imeBadge.classList.add('hidden');
       inputEl.focus();
     }
 
@@ -1701,6 +1722,7 @@
 
     // 追蹤實體鍵盤按鍵（區分 A-Z 字根鍵 vs Space/Enter/選字鍵），並於滑鼠點擊選字時重置
     inputEl.addEventListener('keydown', (e) => {
+      clearTimeout(session.idleClearTimer);
       if (e.ctrlKey || e.metaKey || e.altKey) {
         session.lastKeyCode = '';
         return;
@@ -1714,66 +1736,136 @@
       session.lastKeyCode = '';
     });
 
-    // IME 輸入法事件監聽（全面相容 Windows 微軟倉頡 TSF、舊版倉頡、Mac 與手機平板）
+    // 點擊輸入框時保持游標在尾端，確保新字一律接續於 consumedText 之後
+    inputEl.addEventListener('mouseup', () => {
+      if (session.isComposing) return;
+      const len = inputEl.value.length;
+      if (len > 0 && inputEl.selectionStart === inputEl.selectionEnd && inputEl.selectionStart < len) {
+        try { inputEl.setSelectionRange(len, len); } catch (_) {}
+      }
+    });
+
+    // 離開輸入框且非組字中時安全清空已消耗的舊字
+    inputEl.addEventListener('blur', () => {
+      clearTimeout(session.idleClearTimer);
+      if (!session.isComposing && inputEl.value === session.consumedText) {
+        inputEl.value = '';
+        session.consumedText = '';
+        clearBtn.classList.add('hidden');
+      }
+    });
+
+    // IME 輸入法事件監聽（零改寫 input.value，徹底消除 Windows TSF 打第一碼自動送出空白鍵）
     inputEl.addEventListener('compositionstart', () => {
+      clearTimeout(session.idleClearTimer);
       session.isComposing = true;
+      session.composingText = '';
+      imeBadge.textContent = '組字中';
       imeBadge.classList.remove('hidden');
       if (!session.started && !session.finished && !session.paused) {
         startSessionTimer();
       }
     });
 
-    inputEl.addEventListener('compositionupdate', () => {
+    inputEl.addEventListener('compositionupdate', (e) => {
+      clearTimeout(session.idleClearTimer);
       if (!session.isComposing) {
         session.isComposing = true;
-        imeBadge.classList.remove('hidden');
       }
+      session.composingText = (e && typeof e.data === 'string') ? e.data : '';
+      imeBadge.textContent = session.composingText ? `組字：${session.composingText}` : '組字中';
+      imeBadge.classList.remove('hidden');
     });
 
     inputEl.addEventListener('compositionend', (e) => {
       session.isComposing = false;
+      session.composingText = '';
       imeBadge.classList.add('hidden');
-      // 若 e.data 為空代表取消組字（如按 Esc / Backspace），絕不回退讀取殘留字根
-      const committed = (e && typeof e.data === 'string') ? e.data : '';
-      if (!committed) return;
-      if (isCangjieRadicalLeak(committed)) return;
-      evaluateInput(committed);
+
+      const rawVal = inputEl.value;
+      clearBtn.classList.toggle('hidden', rawVal.length === 0);
+
+      // 若 e.data 為空代表取消組字（如按 Esc / Backspace），不計錯誤並對齊游標
+      const eventData = (e && typeof e.data === 'string') ? e.data : '';
+      if (!eventData) {
+        if (rawVal.length < session.consumedText.length || !rawVal.startsWith(session.consumedText)) {
+          session.consumedText = rawVal;
+        }
+        scheduleSafeIdleClear();
+        return;
+      }
+
+      // 從 inputEl.value 計算尚未處理的新增片段，全程不修改 inputEl.value
+      let delta = '';
+      if (rawVal.startsWith(session.consumedText)) {
+        delta = rawVal.slice(session.consumedText.length);
+      } else {
+        delta = eventData;
+      }
+
+      if (!delta) {
+        scheduleSafeIdleClear();
+        return;
+      }
+      if (isCangjieRadicalLeak(delta)) return;
+
+      session.consumedText = rawVal;
+      evaluateCommittedText(delta);
+      scheduleSafeIdleClear();
     });
 
     inputEl.addEventListener('input', (e) => {
-      clearBtn.classList.toggle('hidden', inputEl.value.length === 0);
+      clearTimeout(session.idleClearTimer);
+      const rawVal = inputEl.value;
+      clearBtn.classList.toggle('hidden', rawVal.length === 0);
+
       if (session.finished || session.paused || session.queue.length === 0) {
         if (!session.isComposing) {
           inputEl.value = '';
+          session.consumedText = '';
           clearBtn.classList.add('hidden');
         }
         return;
       }
-      if (!session.started && inputEl.value.length > 0) {
+      if (!session.started && rawVal.length > session.consumedText.length) {
         startSessionTimer();
       }
 
       const inputType = (e && e.inputType) ? e.inputType : '';
-      // 嚴格排除組字中與刪除鍵（Backspace/Delete）觸發的 input 事件
+      // 組字中一律不動，完全交給作業系統輸入法
       if (
         session.isComposing ||
         (e && e.isComposing) ||
         inputType === 'insertCompositionText' ||
-        inputType === 'deleteCompositionText' ||
-        inputType.startsWith('delete')
+        inputType === 'deleteCompositionText'
       ) {
         return;
       }
 
-      if (Date.now() - session.lastCommitAt < 120) {
-        if (inputEl.value.trim() === session.lastCommittedText.trim()) {
-          scheduleClearInput(inputEl.value);
-        }
+      // 使用者按退格/刪除鍵或清空時，只同步游標不判定錯字
+      if (inputType.startsWith('delete') || rawVal.length < session.consumedText.length) {
+        session.consumedText = rawVal;
+        scheduleSafeIdleClear();
         return;
       }
 
-      if (isCangjieRadicalLeak(inputEl.value)) return;
-      evaluateInput(inputEl.value);
+      // 只取出本次尚未處理的新字（天然防重複觸發，不依賴清空 input.value）
+      let delta = '';
+      if (rawVal.startsWith(session.consumedText)) {
+        delta = rawVal.slice(session.consumedText.length);
+      } else {
+        delta = rawVal;
+      }
+
+      if (!delta) {
+        scheduleSafeIdleClear();
+        return;
+      }
+      if (isCangjieRadicalLeak(delta)) return;
+
+      session.consumedText = rawVal;
+      evaluateCommittedText(delta);
+      scheduleSafeIdleClear();
     });
 
     // 手機點擊輸入框時自動收合設定並捲動到舒適視野
@@ -1799,7 +1891,8 @@
         e.preventDefault();
         toggleHintQuick();
       } else if (e.key === 'Escape') {
-        if (session.isComposing || e.isComposing || inputEl.value.trim().length > 0) {
+        const hasUncommitted = inputEl.value.length > session.consumedText.length;
+        if (session.isComposing || e.isComposing || hasUncommitted) {
           if (!session.isComposing && !e.isComposing) {
             e.preventDefault();
             clearTypingInput();
@@ -1867,6 +1960,7 @@
     function resetSession(autoFocus = false) {
       clearInterval(session.timerId);
       clearTimeout(session.stuckTimerId);
+      clearTimeout(session.idleClearTimer);
 
       session.started = false;
       session.paused = false;
@@ -1880,6 +1974,8 @@
       session.errorCount = 0;
       session.charStartMs = null;
       session.isComposing = false;
+      session.composingText = '';
+      session.consumedText = '';
       session.lastCommitAt = 0;
       session.lastCommittedText = '';
       session.lastKeyCode = '';
@@ -1957,7 +2053,7 @@
         acc
       });
       if (store.sessions.length > 200) store.sessions.length = 200;
-      saveStore(true);
+      saveStore(false, true, true);
 
       const modeNameMap = { smart: '🧠 智慧權重', new: '🔢 字頻練習', boss: '🔥 魔王特訓' };
       const scopeNameMap = { '1000': '1-1000字', '3000': '1-3000字', '2000': '1001-3000字' };
@@ -1969,6 +2065,9 @@
       document.getElementById('modal-acc').textContent = `${acc}%`;
       document.getElementById('modal-count').textContent = `${session.completedCount} / ${session.errorCount}`;
       document.getElementById('summary-modal').classList.remove('hidden');
+
+      // 若已設定 GitHub 金鑰，打完一回合立即自動同步並更新結算畫面狀態
+      syncRoundToGitHubCloud();
     }
 
     function closeSummaryModal() {
@@ -2593,11 +2692,81 @@
     let cloudConfig = loadCloudConfig();
     let cloudSyncTimer = null;
     let cloudPushDirty = false;
+    let cloudPushPromise = null;
+    let cloudPushNeedsFollowup = false;
+    let lastCloudError = '';
+    let modalCloudActionMode = 'none';
 
     function saveCloudConfig() {
       try {
         localStorage.setItem(CLOUD_KEY, JSON.stringify(cloudConfig));
       } catch (_) {}
+    }
+
+    function formatClockTime(ts) {
+      const d = new Date(ts || Date.now());
+      const hh = String(d.getHours()).padStart(2, '0');
+      const mm = String(d.getMinutes()).padStart(2, '0');
+      const ss = String(d.getSeconds()).padStart(2, '0');
+      return `${hh}:${mm}:${ss}`;
+    }
+
+    function setSummaryCloudBar(state, message, actionMode = 'none', actionLabel = '') {
+      const bar = document.getElementById('modal-cloud-sync-bar');
+      const txt = document.getElementById('modal-cloud-sync-text');
+      const btn = document.getElementById('modal-cloud-action-btn');
+      if (!bar || !txt || !btn) return;
+
+      modalCloudActionMode = actionMode;
+      txt.textContent = message;
+
+      const styles = {
+        idle: 'rounded-2xl px-3.5 py-2.5 text-xs font-bold flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 text-slate-600',
+        syncing: 'rounded-2xl px-3.5 py-2.5 text-xs font-bold flex items-center justify-between gap-2 bg-blue-50 border border-blue-200 text-blue-700',
+        synced: 'rounded-2xl px-3.5 py-2.5 text-xs font-bold flex items-center justify-between gap-2 bg-emerald-50 border border-emerald-200 text-emerald-700',
+        error: 'rounded-2xl px-3.5 py-2.5 text-xs font-bold flex items-center justify-between gap-2 bg-rose-50 border border-rose-200 text-rose-700'
+      };
+      bar.className = styles[state] || styles.idle;
+
+      if (actionMode !== 'none' && actionLabel) {
+        btn.textContent = actionLabel;
+        btn.classList.remove('hidden');
+      } else {
+        btn.classList.add('hidden');
+      }
+    }
+
+    function handleModalCloudAction() {
+      if (modalCloudActionMode === 'setup') {
+        closeSummaryModal();
+        openCloudModal();
+      } else if (modalCloudActionMode === 'retry') {
+        syncRoundToGitHubCloud();
+      }
+    }
+
+    /**
+     * 每回合結束（倒數完或按結算）自動同步至 GitHub Gist
+     */
+    async function syncRoundToGitHubCloud() {
+      if (!cloudConfig.token) {
+        setSummaryCloudBar('idle', '☁️ 尚未設定 GitHub 金鑰（本回合已存於本機）', 'setup', '設定自動同步');
+        return false;
+      }
+
+      clearTimeout(cloudSyncTimer);
+      cloudPushDirty = true;
+      setSummaryCloudBar('syncing', '⏳ 偵測到 GitHub 金鑰，正在自動同步本回合進度...');
+
+      const ok = await pushToGitHubCloud(false);
+      if (ok) {
+        const timeStr = formatClockTime(cloudConfig.lastSyncAt);
+        setSummaryCloudBar('synced', `✅ 本回合進度已自動同步至 GitHub 雲端（${timeStr}）`);
+        showToast('☁️ 本回合進度已自動同步至 GitHub！', 'blue');
+      } else {
+        setSummaryCloudBar('error', `❌ 自動同步失敗：${lastCloudError || '請檢查網路或金鑰'}`, 'retry', '🔄 重試');
+      }
+      return ok;
     }
 
     function updateCloudUI(state = 'idle', detailMsg = '') {
@@ -2654,50 +2823,51 @@
 
     async function findExistingCangjieGist() {
       const resp = await githubFetch('https://api.github.com/gists?per_page=100');
-      if (!resp.ok) throw new Error(`GitHub API ${resp.status}`);
-      const gists = await resp.json();
-      for (const g of gists) {
-        if (!g.files) continue;
-        const fnames = Object.keys(g.files);
-        const hit = fnames.find(fn => /cangjie.*\.json$/i.test(fn));
-        if (hit) return { gistId: g.id, filename: hit };
+      if (!resp.ok) throw new Error(`無法讀取 Gist 清單 (${resp.status})`);
+      const list = await resp.json();
+      if (!Array.isArray(list)) return null;
+
+      for (let i = 0; i < list.length; i++) {
+        const g = list[i];
+        if (g && g.files && g.files[GIST_FILENAME]) {
+          return { gistId: g.id, gist: g };
+        }
       }
       return null;
     }
 
     async function pullFromGitHubCloud() {
       if (!cloudConfig.token) return null;
-      let targetGistId = cloudConfig.gistId;
-      let targetFilename = GIST_FILENAME;
-
-      if (!targetGistId) {
+      if (!cloudConfig.gistId) {
         const found = await findExistingCangjieGist();
         if (!found) return null;
-        targetGistId = found.gistId;
-        targetFilename = found.filename;
-        cloudConfig.gistId = targetGistId;
+        cloudConfig.gistId = found.gistId;
         saveCloudConfig();
       }
 
-      const resp = await githubFetch(`https://api.github.com/gists/${targetGistId}`);
-      if (!resp.ok) throw new Error(`讀取 Gist 失敗 (${resp.status})`);
-      const data = await resp.json();
-      const files = data.files || {};
-      const matchedName = files[targetFilename]
-        ? targetFilename
-        : Object.keys(files).find(fn => /cangjie.*\.json$/i.test(fn)) || Object.keys(files)[0];
-
-      if (!matchedName || !files[matchedName]) return null;
-      let content = files[matchedName].content;
-      if (files[matchedName].truncated && files[matchedName].raw_url) {
-        const rawResp = await fetch(files[matchedName].raw_url);
-        content = await rawResp.text();
+      const resp = await githubFetch(`https://api.github.com/gists/${cloudConfig.gistId}`);
+      if (resp.status === 404) {
+        cloudConfig.gistId = '';
+        saveCloudConfig();
+        return null;
       }
-      return migrateStore(JSON.parse(content));
+      if (!resp.ok) throw new Error(`下載雲端失敗 (${resp.status})`);
+      const gist = await resp.json();
+      const fileObj = gist && gist.files && gist.files[GIST_FILENAME];
+      if (!fileObj) return null;
+
+      let contentStr = fileObj.content || '';
+      if (fileObj.truncated && fileObj.raw_url) {
+        const rawResp = await fetch(fileObj.raw_url);
+        if (rawResp.ok) contentStr = await rawResp.text();
+      }
+      if (!contentStr.trim()) return null;
+      return migrateStore(JSON.parse(contentStr));
     }
 
-    async function pushToGitHubCloud(useKeepalive = false) {
+    async function executeSingleCloudPush(useKeepalive = false) {
       if (!cloudConfig.token) return false;
+      lastCloudError = '';
       updateCloudUI('syncing');
       const payloadStr = JSON.stringify(store);
 
@@ -2746,9 +2916,39 @@
         return true;
       } catch (err) {
         console.warn('雲端上傳失敗：', err);
-        updateCloudUI('error', `❌ 同步失敗：${err.message}`);
+        lastCloudError = err.message || '網路錯誤';
+        updateCloudUI('error', `❌ 同步失敗：${lastCloudError}`);
         return false;
       }
+    }
+
+    /**
+     * 具防併發排隊保護的雲端上傳：確保打完一回合時即使背景有舊請求，也會接續上傳最新完整資料
+     */
+    async function pushToGitHubCloud(useKeepalive = false) {
+      if (!cloudConfig.token) return false;
+      if (useKeepalive) {
+        return executeSingleCloudPush(true);
+      }
+      if (cloudPushPromise) {
+        cloudPushNeedsFollowup = true;
+        await cloudPushPromise;
+        if (!cloudPushNeedsFollowup) return !lastCloudError;
+      }
+
+      const run = async () => {
+        let ok = false;
+        do {
+          cloudPushNeedsFollowup = false;
+          ok = await executeSingleCloudPush(false);
+        } while (cloudPushNeedsFollowup && ok);
+        return ok;
+      };
+
+      cloudPushPromise = run().finally(() => {
+        cloudPushPromise = null;
+      });
+      return cloudPushPromise;
     }
 
     function scheduleCloudPush(immediate = false) {
@@ -2764,10 +2964,10 @@
       }
     }
 
-    async function syncOnStartup() {
+    async function syncOnStartup(showReadyToast = false) {
       if (!cloudConfig.token) {
         updateCloudUI();
-        return;
+        return false;
       }
       updateCloudUI('syncing');
       try {
@@ -2787,16 +2987,30 @@
           saveCloudConfig();
           updateCloudUI('synced');
           showToast('☁️ 已自動同步雲端最新練習進度！', 'blue');
+          return true;
         } else if (localHasData && localTime > remoteTime) {
-          await pushToGitHubCloud(false);
+          const pushed = await pushToGitHubCloud(false);
+          if (pushed && showReadyToast) {
+            showToast('✅ 已綁定 GitHub 金鑰並同步！每打完一回合將自動同步。', 'blue');
+          }
+          return pushed;
         } else {
           cloudConfig.lastSyncAt = Date.now();
           saveCloudConfig();
           updateCloudUI('synced');
+          if (showReadyToast) {
+            showToast('✅ GitHub 金鑰驗證成功！每打完一回合會自動同步至雲端。', 'blue');
+          }
+          return true;
         }
       } catch (err) {
         console.warn('啟動雲端同步失敗：', err);
-        updateCloudUI('error', `❌ 啟動同步失敗：${err.message}`);
+        lastCloudError = err.message || '連線失敗';
+        updateCloudUI('error', `❌ 啟動同步失敗：${lastCloudError}`);
+        if (showReadyToast) {
+          showToast(`❌ 雲端連線失敗：${lastCloudError}`, 'rose');
+        }
+        return false;
       }
     }
 
@@ -2810,7 +3024,7 @@
       cloudConfig.token = token;
       cloudConfig.gistId = gistId;
       saveCloudConfig();
-      await syncOnStartup();
+      await syncOnStartup(true);
       document.getElementById('cloud-gist-input').value = cloudConfig.gistId || '';
     }
 
@@ -2864,17 +3078,23 @@
     }
 
     function flushPendingCloudSync() {
+      flushLocalSave();
       if (cloudPushDirty && cloudConfig.token && cloudConfig.gistId) {
         clearTimeout(cloudSyncTimer);
         pushToGitHubCloud(true);
       }
     }
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'hidden') flushPendingCloudSync();
+      if (document.visibilityState === 'hidden') {
+        flushPendingCloudSync();
+      } else if (document.visibilityState === 'visible') {
+        if (cloudConfig.token && !session.started && !cloudPushDirty && !cloudPushPromise) {
+          syncOnStartup(false);
+        }
+      }
     });
     window.addEventListener('pagehide', flushPendingCloudSync);
-
-    // =========================================================================
+    window.addEventListener('beforeunload', flushLocalSave);
     // 11. 本機備份、還原、重置與 Toast 提示
     // =========================================================================
     function openSyncModal() {
